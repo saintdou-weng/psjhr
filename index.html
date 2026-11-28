@@ -2669,9 +2669,18 @@ function hasPhoto(no){const k=photoKey(no);return !!(DB.photos&&DB.photos[k]||PH
 IDB.keys&&setTimeout(()=>IDB.keys().then(ks=>{let n=0;ks.forEach(k=>{k=String(k);if(k.startsWith('photo|')&&k.indexOf('@')<0){PHOTO_LOCAL.add(k.slice(6));n++}});if(n&&typeof rerender==='function')rerender()}).catch(()=>{}),800);
 async function photoPrefetch(ids){ids=ids.map(String).filter(id=>hasPhoto(id)&&!PHOTO_CACHE.has(id));const miss=[];for(const id of ids){const d=await IDB.get('photo|'+id);if(d)PHOTO_CACHE.set(id,d);else if(!DB.photos[id].dirty)miss.push(id)}
  if(miss.length&&cloudReady())for(let i=0;i<miss.length;i+=20){try{const j=await cget({action:'hr_photo_get',ids:miss.slice(i,i+20).join(',')});for(const r of (j.rows||[]))if(/^data:image\//.test(String(r.data))){await IDB.set('photo|'+r.id,String(r.data));PHOTO_CACHE.set(String(r.id),String(r.data))}}catch(e){console.warn('photo prefetch',e)}}}
+/* 2026-11-28 照片找回：本機照片索引遺失時，直接用工號向雲端（PSJHR_PHOTOS）逐批拿照片，不靠清單 */
+let PHOTO_RESTORING=false,PHOTO_RESTORED=false;
+async function photoRestore(manual){if(PHOTO_RESTORING||(PHOTO_RESTORED&&!manual))return;if(typeof cloudReady!=='function'||!cloudReady()){if(manual)toast(tt('還沒連上雲端','Cloud not connected'));return}
+ PHOTO_RESTORING=true;let got=0;try{const ids=[...new Set([...empIdx().keys(),...(DB.emp||[]).map(e=>e&&e.emp_no),...(DB.empdet||[]).map(e=>e&&e.emp_no)].filter(Boolean).map(String))].filter(id=>!hasPhoto(id));
+  for(let i=0;i<ids.length;i+=20){const part=ids.slice(i,i+20);if(i%100===0)toast(tt('從雲端找回照片 ','Restoring photos ')+Math.min(i+20,ids.length)+'/'+ids.length+' · '+got);
+   try{const j=await cget({action:'hr_photo_get',ids:part.join(',')});const rows=j.rows||(j.data&&j.data.rows)||[];
+    for(const r of rows){const d=String(r.data||'');if(!/^data:image\//.test(d))continue;const id=String(r.id);await IDB.set('photo|'+id,d);PHOTO_CACHE.set(id,d);PHOTO_LOCAL.add(id);DB.photos=DB.photos||{};DB.photos[id]={h:String(r.h||photoHash(d)),at:String(r.at||nowStamp()),dirty:false};got++}}catch(e){console.warn('photo restore',e)}}
+  if(got)persist();PHOTO_RESTORED=true;toast(tt(`照片找回 ${got} 張`,`Restored ${got} photos`));if(typeof rerender==='function')rerender()}finally{PHOTO_RESTORING=false}}
+setTimeout(()=>{try{if(Object.keys(DB.photos||{}).filter(k=>k.indexOf('@')<0).length<20&&PHOTO_LOCAL.size<20)photoRestore(false)}catch(_){}},6000);
 function photoPanelHTML(act){const have=act.filter(e=>hasPhoto(e.emp_no)),miss=act.filter(e=>!hasPhoto(e.emp_no)),all=Object.keys(DB.photos||{}).filter(k=>k.indexOf('@')<0).length,dirty=Object.values(DB.photos||{}).filter(x=>x.dirty).length;
  const chip=e=>`<button class="btn sm" onclick="openEmp('${esc(e.emp_no)}')"><span class="mono">${esc(e.emp_no)}</span> ${esc(e.name||'')}</button>`;
- return `<div class="panel mt"><h2>📷 ${tt('員工照片','Employee photos')}</h2><div class="kpis">${kpi(tt('在職有照片','Active with photo'),fmt(have.length)+' / '+fmt(act.length))}${kpi(tt('在職沒照片','Active without photo'),fmt(miss.length))}${kpi(tt('照片總數（含離職）','Photos total (incl. leavers)'),fmt(all))}${kpi(tt('待上傳雲端','Waiting to upload'),fmt(dirty))}</div>
+ return `<div class="panel mt"><h2>📷 ${tt('員工照片','Employee photos')} <button class="btn sm" onclick="photoRestore(true)">☁️ ${tt('從雲端找回照片','Restore photos from cloud')}</button></h2><div class="kpis">${kpi(tt('在職有照片','Active with photo'),fmt(have.length)+' / '+fmt(act.length))}${kpi(tt('在職沒照片','Active without photo'),fmt(miss.length))}${kpi(tt('照片總數（含離職）','Photos total (incl. leavers)'),fmt(all))}${kpi(tt('待上傳雲端','Waiting to upload'),fmt(dirty))}</div>
  ${have.length?`<p class="small muted" style="margin:10px 0 6px">${tt('有照片的人（點開看）：','With photo (click to open):')}</p><div style="display:flex;gap:6px;flex-wrap:wrap">${have.slice(0,8).map(chip).join('')}</div>`:''}
  ${miss.length?`<p class="small muted" style="margin:10px 0 6px">${tt('沒照片的在職員工（點開可「上傳照片」）：','Active without photo (open to add one):')}</p><div style="display:flex;gap:6px;flex-wrap:wrap;max-height:180px;overflow:auto">${miss.sort((a,b)=>String(a.emp_no).localeCompare(String(b.emp_no))).map(chip).join('')}</div>`:''}</div>`}
 /* 智慧匯入：一批照片 → 佇列一列 */
@@ -2703,7 +2712,7 @@ async function photoRemove(no){if(!confirm(tt('移除這位員工的照片（本
 async function photoSync(){
  DB.photos=DB.photos||{};
  try{
-  const del=(DB.photodel||[]).slice(0);if(del.length){try{await cpost({action:'hr_photo_del',ids:del});DB.photodel=(DB.photodel||[]).filter(x=>!del.includes(x));persist()}catch(e){console.warn('photo delete waits for approval',e)}}
+  let del=(DB.photodel||[]).slice(0);if(del.length>3&&!confirm(tt(`要從雲端刪除 ${del.length} 張照片？（超過 3 張要你確認）`,`Delete ${del.length} photos from the cloud? (more than 3 needs your OK)`)))del=[];if(del.length){try{await cpost({action:'hr_photo_del',ids:del});DB.photodel=(DB.photodel||[]).filter(x=>!del.includes(x));persist()}catch(e){console.warn('photo delete waits for approval',e)}}
   const up=Object.keys(DB.photos).filter(id=>DB.photos[id].dirty);
   for(let i=0;i<up.length;i+=15){const ids=up.slice(i,i+15);cloudSetState('busy',tt('上傳照片 ','Uploading photos ')+Math.min(up.length,i+15)+'/'+up.length);
    const items=[];for(const id of ids){const d=await photoGet(id);if(d)items.push({id,h:DB.photos[id].h,data:d})}
@@ -2715,10 +2724,11 @@ async function photoSync(){
   const hm={};L.forEach(r=>{const id=String(r.id);inCloud.add(id);hm[id]=String(r.h);const loc=DB.photos[id];if(loc&&loc.dirty)return;if(!loc||loc.h!==String(r.h))need.push(id)});
   const gone=Object.keys(DB.photos).filter(id=>!DB.photos[id].dirty&&!inCloud.has(id)&&!up.includes(id));
   if(!L.length&&localN)console.warn('[photos] cloud list empty — keep local photos');
-  else if(gone.length>10&&gone.length>localN*.3){console.warn('[photos] cloud list missing '+gone.length+' photos — keep local');CLOUD.photoErr='keep';}
+  else if(gone.length>3){console.warn('[photos] cloud list missing '+gone.length+' photos — keep local (Paul 11/28: >3 deletions need his OK)');CLOUD.photoErr='keep';}
   else for(const id of gone)await photoDel(id,true);
   /* v0.2.11 只記清單，照片本身要看時才下載（手機不用一次抓 600 張） */
   for(const id of need){if(have.has(id)){await IDB.del('photo|'+id);PHOTO_CACHE.delete(id)}DB.photos[id]={h:hm[id],at:nowStamp(),dirty:false}}if(need.length)persist();
+  if(localN<20&&L.length<20)setTimeout(()=>photoRestore(false),300);
   CLOUD.photoErr='';return up.length+need.length+del.length;
  }catch(e){console.error(e);const m=String(e.message||e);if(CLOUD.photoErr!==m){CLOUD.photoErr=m;toast(/BAD_ACTION/.test(m)?tt('照片未同步：Apps Script（PSJHR.gs）還沒更新到 v0.2.1','Photos not synced: update PSJHR.gs to v0.2.1'):tt('照片同步失敗：','Photo sync failed: ')+m)}return 0}
 }
