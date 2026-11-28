@@ -2653,7 +2653,7 @@ async function photoShrink(file){
   const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(bmp,0,0,w,h);out=c.toDataURL('image/jpeg',q);
   if(out.length<=45000)break; if(q>0.6)q-=0.1;else max=Math.round(max*0.85)}
  try{bmp.close()}catch(e){} if(out.length>45000)throw new Error(tt('照片太大','Photo too large'));return out}
-async function photoGet(id){id=String(id);if(PHOTO_CACHE.has(id))return PHOTO_CACHE.get(id);let d=await IDB.get('photo|'+id);
+async function photoGet(id){id=photoKey(id);if(PHOTO_CACHE.has(id))return PHOTO_CACHE.get(id);let d=await IDB.get('photo|'+id);
  if(!d&&DB.photos&&DB.photos[id]&&!DB.photos[id].dirty&&typeof cloudReady==='function'&&cloudReady()){try{const j=await cget({action:'hr_photo_get',ids:id});const r=(j.rows||[]).find(x=>String(x.id)===id);if(r&&/^data:image\//.test(String(r.data))){d=String(r.data);await IDB.set('photo|'+id,d)}}catch(e){console.warn('photo',id,e)}}
  if(d)PHOTO_CACHE.set(id,d);return d||null}
 IDB.keys=function(){return new Promise(res=>{if(!this._db)return res([]);try{const r=this._db.transaction('kv').objectStore('kv').getAllKeys();r.onsuccess=()=>res(r.result||[]);r.onerror=()=>res([])}catch(e){res([])}})};
@@ -2663,7 +2663,10 @@ async function photoSet(id,data,fromCloud,h){id=String(id);
  if(!fromCloud&&id.indexOf('@')<0&&DB.photos&&DB.photos[id]&&DB.photos[id].h!==(h||photoHash(data))){try{const old=await photoGet(id);if(old){const o=DB.photos[id];const hid=id+'@'+(String(o.at||'').replace(/\D/g,'').slice(0,12)||Date.now());await IDB.set('photo|'+hid,old);PHOTO_CACHE.set(hid,old);DB.photos[hid]={h:o.h||photoHash(old),at:o.at||nowStamp(),dirty:true}}}catch(e){console.warn('photo history',e)}}
  await IDB.set('photo|'+id,data);PHOTO_CACHE.set(id,data);DB.photos=DB.photos||{};DB.photos[id]={h:h||photoHash(data),at:nowStamp(),dirty:!fromCloud}}
 async function photoDel(id,fromCloud){id=String(id);await IDB.del('photo|'+id);PHOTO_CACHE.delete(id);if(DB.photos)delete DB.photos[id];if(!fromCloud)(DB.photodel=DB.photodel||[]).push(id)}
-function hasPhoto(no){return !!(DB.photos&&DB.photos[String(no)])}
+const PHOTO_LOCAL=new Set();/* 本機 IndexedDB 真的有的照片（清單遺失時照樣顯示） */
+function photoKey(no){no=String(no);if(DB.photos&&DB.photos[no]||PHOTO_LOCAL.has(no))return no;const z=no.replace(/^0+/,'');for(const k of [z,z.padStart(4,'0'),z.padStart(5,'0')])if(k!==no&&(DB.photos&&DB.photos[k]||PHOTO_LOCAL.has(k)))return k;return no}
+function hasPhoto(no){const k=photoKey(no);return !!(DB.photos&&DB.photos[k]||PHOTO_LOCAL.has(k))}
+IDB.keys&&setTimeout(()=>IDB.keys().then(ks=>{let n=0;ks.forEach(k=>{k=String(k);if(k.startsWith('photo|')&&k.indexOf('@')<0){PHOTO_LOCAL.add(k.slice(6));n++}});if(n&&typeof rerender==='function')rerender()}).catch(()=>{}),800);
 async function photoPrefetch(ids){ids=ids.map(String).filter(id=>hasPhoto(id)&&!PHOTO_CACHE.has(id));const miss=[];for(const id of ids){const d=await IDB.get('photo|'+id);if(d)PHOTO_CACHE.set(id,d);else if(!DB.photos[id].dirty)miss.push(id)}
  if(miss.length&&cloudReady())for(let i=0;i<miss.length;i+=20){try{const j=await cget({action:'hr_photo_get',ids:miss.slice(i,i+20).join(',')});for(const r of (j.rows||[]))if(/^data:image\//.test(String(r.data))){await IDB.set('photo|'+r.id,String(r.data));PHOTO_CACHE.set(String(r.id),String(r.data))}}catch(e){console.warn('photo prefetch',e)}}}
 function photoPanelHTML(act){const have=act.filter(e=>hasPhoto(e.emp_no)),miss=act.filter(e=>!hasPhoto(e.emp_no)),all=Object.keys(DB.photos||{}).filter(k=>k.indexOf('@')<0).length,dirty=Object.values(DB.photos||{}).filter(x=>x.dirty).length;
@@ -2705,9 +2708,15 @@ async function photoSync(){
   for(let i=0;i<up.length;i+=15){const ids=up.slice(i,i+15);cloudSetState('busy',tt('上傳照片 ','Uploading photos ')+Math.min(up.length,i+15)+'/'+up.length);
    const items=[];for(const id of ids){const d=await photoGet(id);if(d)items.push({id,h:DB.photos[id].h,data:d})}
    await cpost({action:'hr_photo_put',items,user:'paul.weng'});ids.forEach(id=>{if(DB.photos[id])DB.photos[id].dirty=false});persist()}
-  const L=(await cget({action:'hr_photo_list'})).rows||[];const inCloud=new Set();const need=[];const have=new Set((await IDB.keys()).filter(k=>String(k).startsWith('photo|')).map(k=>String(k).slice(6)));
+  const LJ=await cget({action:'hr_photo_list'});const L=LJ.rows||(LJ.data&&(LJ.data.rows||LJ.data.items))||LJ.items||[];
+  /* 2026-11-28 照片全部不見：雲端清單回空（或格式變了）時，舊版會把本機照片全部當成「雲端已刪」而刪掉。
+     現在：雲端清單是空的、或要刪超過 10 張且超過三成，一律不刪，只提示。 */
+  const localN=Object.keys(DB.photos).filter(id=>id.indexOf('@')<0).length;const inCloud=new Set();const need=[];const have=new Set((await IDB.keys()).filter(k=>String(k).startsWith('photo|')).map(k=>String(k).slice(6)));
   const hm={};L.forEach(r=>{const id=String(r.id);inCloud.add(id);hm[id]=String(r.h);const loc=DB.photos[id];if(loc&&loc.dirty)return;if(!loc||loc.h!==String(r.h))need.push(id)});
-  for(const id of Object.keys(DB.photos)){if(!DB.photos[id].dirty&&!inCloud.has(id)&&!up.includes(id))await photoDel(id,true)}
+  const gone=Object.keys(DB.photos).filter(id=>!DB.photos[id].dirty&&!inCloud.has(id)&&!up.includes(id));
+  if(!L.length&&localN)console.warn('[photos] cloud list empty — keep local photos');
+  else if(gone.length>10&&gone.length>localN*.3){console.warn('[photos] cloud list missing '+gone.length+' photos — keep local');CLOUD.photoErr='keep';}
+  else for(const id of gone)await photoDel(id,true);
   /* v0.2.11 只記清單，照片本身要看時才下載（手機不用一次抓 600 張） */
   for(const id of need){if(have.has(id)){await IDB.del('photo|'+id);PHOTO_CACHE.delete(id)}DB.photos[id]={h:hm[id],at:nowStamp(),dirty:false}}if(need.length)persist();
   CLOUD.photoErr='';return up.length+need.length+del.length;
