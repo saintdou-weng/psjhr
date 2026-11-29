@@ -1700,7 +1700,7 @@ async function cloudSync(manual,filt){
   const man=await cget({action:'hr_manifest'}); CLOUD.url=man.url||''; const files=man.files||[]; CLOUD.files=files.length; CLOUD.man=files; const ok=x=>!filt||filt(x.rep,batchYear(x));
   for(const k of (DB.dropq||[]).splice(0)){try{await cpost({action:'hr_drop',key:k})}catch(e){(DB.dropq=DB.dropq||[]).push(k)}/* 刪雲端要 Paul 核可：沒核可就留著下次再試 */}
   const justPushed=new Set();
-  DB.sys=DB.sys||{};for(const nm of ['edits','config']){if(DB.sys[nm]&&DB.sys[nm].dirty){cloudSetState('busy',tt('上傳網頁編輯…','Uploading edits…'));await pushSys(nm);justPushed.add(nm);persist()}}
+  DB.sys=DB.sys||{};for(const nm of ['edits','config','expat']){if(DB.sys[nm]&&DB.sys[nm].dirty){cloudSetState('busy',tt('上傳網頁編輯…','Uploading edits…'));await pushSys(nm);justPushed.add(nm);persist()}}
   for(const f of (DB.hrfiles||[]).filter(f=>(f.dirty||!f.version)&&ok(f))){await pushBatch(f);justPushed.add(f.key);pushed++;persist();CLOUD.man=CLOUD.man.filter(m=>m.key!==f.key).concat([{key:f.key,rep:f.rep,label:f.label,range:f.range,year:f.year,asof:f.asof,version:f.version}]);CLOUD.files=CLOUD.man.length}
   /* v0.2.11 先下載小又重要的（網頁編輯、員工、薪資設定…），出勤最後；某一批失敗不會卡住後面的，照片也照常同步 */
   const pri=m=>SYS_REPS.has(m.rep)?0:m.rep==='att'?2:1;const fails=[];const todo=files.slice().sort((x,y)=>pri(x)-pri(y)||String(y.asof||'').localeCompare(String(x.asof||'')));let ix=0;
@@ -3020,22 +3020,23 @@ function resolveC(i,pick){const x=(DB.conflicts||[])[i];if(!x)return;const e=(ED
  DB.conflicts.splice(i,1);applyEdits(x.ds);persist();if((DB.conflicts||[]).length)openConflicts();else{closeDrawer();rerender()}}
 
 /* ---------- cloud: edits + config travel as two small batches (sheet EDITS / CONFIG) ---------- */
-function sysRows(name){if(name==='edits'){const out=[];const E=EDITS();for(const ds of Object.keys(E))for(const [rk,e] of Object.entries(E[ds]))out.push({ds,rk,at:e.at||'',data:JSON.stringify(e)});(DB.edq||[]).forEach(q=>out.push({ds:q.ds,rk:q.rk,at:q.at,data:JSON.stringify({revert:1})}));return out}
+function sysRows(name){if(name==='expat')return Object.values(DB.expat||{}).filter(r=>r&&r.id).map(r=>({ds:'expat',rk:r.id,at:r.at||'',data:JSON.stringify(r)}));if(name==='edits'){const out=[];const E=EDITS();for(const ds of Object.keys(E))for(const [rk,e] of Object.entries(E[ds]))out.push({ds,rk,at:e.at||'',data:JSON.stringify(e)});(DB.edq||[]).forEach(q=>out.push({ds:q.ds,rk:q.rk,at:q.at,data:JSON.stringify({revert:1})}));return out}
  return [{ds:'config',rk:'all',at:(DB.sys&&DB.sys.config&&DB.sys.config.at)||nowStamp(),data:JSON.stringify(C())}]}
 async function pushSys(name){const rows=sysRows(name);const cols=['ds','rk','at','data'],types=['s','s','s','s'];const n=Math.max(1,Math.ceil(rows.length/2500));let ver=null;
- for(let i=0;i<n;i++){const chunk=rows.slice(i*2500,(i+1)*2500).map(r=>cols.map(c=>r[c]));const meta=i===n-1?{rep:name,fn:'PSJHR',file:'psjhr-web',label:name==='edits'?'網頁編輯':'設定',range:['',''],asof:'',year:'',totals:{n:rows.length},checks:[],at:nowStamp(),user:'paul.weng'}:null;
+ for(let i=0;i<n;i++){const chunk=rows.slice(i*2500,(i+1)*2500).map(r=>cols.map(c=>r[c]));const meta=i===n-1?{rep:name,fn:'PSJHR',file:'psjhr-web',label:name==='edits'?'網頁編輯':name==='expat'?'外籍幹部':'設定',range:['',''],asof:'',year:'',totals:{n:rows.length},checks:[],at:nowStamp(),user:'paul.weng'}:null;
   const j=await cpost({action:'hr_put',sheet:name.toUpperCase(),key:name,part:i,total:rows.length,cols,types,rows:chunk,meta});if(j.version)ver=j.version}
  DB.sys[name]=Object.assign(DB.sys[name]||{},{dirty:false,version:String(ver||'')});if(name==='edits')DB.edq=[]}
 async function pullSys(m){const name=m.rep;let rows=[],off=0,total=+m.rows||0;
  do{const j=await cget({action:'hr_get',key:m.key,offset:off,limit:3000});rows=rows.concat(j.rows);total=j.total;off+=3000}while(off<total);
  const cols=PJ(m.cols)||['ds','rk','at','data'];const objs=rows.map(a=>{const o={};cols.forEach((c,k)=>o[c]=a[k]);return o});
- if(name==='config'){const r=objs.find(o=>o.ds==='config');if(r){const mine=DB.sys&&DB.sys.config;if(!(mine&&mine.dirty&&mine.at>r.at)){try{DB.config=JSON.parse(r.data)}catch(e){}}}}
+ if(name==='expat'){const X=DB.expat||(DB.expat={});for(const o of objs){let e;try{e=JSON.parse(o.data)}catch(x){continue}if(!e||!e.id)continue;const mine=X[e.id];if(!mine||String(mine.at||'')<String(e.at||''))X[e.id]=e}}
+ else if(name==='config'){const r=objs.find(o=>o.ds==='config');if(r){const mine=DB.sys&&DB.sys.config;if(!(mine&&mine.dirty&&mine.at>r.at)){try{DB.config=JSON.parse(r.data)}catch(e){}}}}
  else{const E=EDITS();for(const o of objs){let e;try{e=JSON.parse(o.data)}catch(x){continue}const ed=E[o.ds]||(E[o.ds]={});const mine=ed[o.rk];
    if(e.revert){if(mine&&(mine.at||'')<=o.at){const cur=edSource(o.ds,o.rk);if(cur&&mine.base)Object.assign(cur,mine.base);delete ed[o.rk]}continue}
    if(!mine||(mine.at||'')<(e.at||''))ed[o.rk]=e}
   ED_DS.forEach(ds=>applyEdits(ds))}
  DB.sys=DB.sys||{};DB.sys[name]=Object.assign(DB.sys[name]||{},{version:String(m.version)})}
-const SYS_REPS=new Set(['edits','config']);
+const SYS_REPS=new Set(['edits','config','expat']);
 
 /* ---------- HRA-PAY link (read-only): real payroll & meal fee from the AC-HRA-PAY cloud ---------- */
 const HP_URL='https://script.google.com/macros/s/AKfycbwmmRduvOe5RdnR_iALwEIi_6lQaTq4SXH88jmoIjiHwTsTrW5qnlPTr8PSmOT7C2rdGg/exec';
@@ -4111,6 +4112,7 @@ window.addEventListener('hashchange',()=>{const m=location.hash.match(/^#salstru
   ['union','🛡','g_people',['union']],
   ['x-hra-mat','🤱','g_people',['x-hra-mat']],
   ['x-hra-man','👷','g_people',['x-hra-man']],
+  ['expat','🌏','g_people',['expat']],
   ['x-hra-cert','🛂','g_people',['x-hra-cert']],
   ['x-hra-safety','🦺','g_people',['x-hra-safety']],
   ['x-pay-warn','📛','g_people',['x-pay-warn']],
@@ -4576,6 +4578,80 @@ RENDER.severance=renderSeverance;RENDER.hrcal=renderHrcal;
 Object.assign(T,{severance:['遣散費試算','Closure pay estimate','ការប៉ាន់ស្មានប្រាក់បញ្ចប់ការងារ'],sub_severance:['萬一關廠：依柬埔寨勞動法估每人要付多少','If the factory closed: estimated dues per person under Cambodian labour law','ប្រសិនបើរោងចក្របិទ៖ ការប៉ាន់ស្មានតាមច្បាប់ការងារ'],hrcal:['人資行事曆','HR calendar','ប្រតិទិនធនធានមនុស្ស'],sub_hrcal:['每月發薪、預支、伙食費、NSSF、年資補償的預計日期','Estimated dates for salary, advance, meal fee, NSSF and seniority payments','កាលបរិច្ឆេទប៉ាន់ស្មានសម្រាប់ប្រាក់ខែ បុរេប្រទាន និងអាហារ']});
 RENDER.union=renderUnion;RENDER.trans=renderTrans;RENDER['annual-hist']=renderAnnualHist;RENDER['sen-hist']=renderSenHist;
 Object.assign(T,{union:['工會','Trade union','សហជីព'],sub_union:['原工會、新工會、會費（誰受工會法保護）','Existing / new union and dues (who is protected)','សហជីព និងថ្លៃសមាជិក'],trans:['交通／住宿','Transport / housing','ដឹកជញ្ជូន / ស្នាក់នៅ'],sub_trans:['每月交通、住宿名單','Monthly transport and housing lists','បញ្ជីប្រចាំខែ'],'annual-hist':['特休歷年（每人）','Annual leave by year (per person)','ច្បាប់ប្រចាំឆ្នាំ តាមឆ្នាំ'],'sub_annual-hist':['一人一列、一年一欄：已休／可休／剩、年終折現','One row per person, one column per year','មួយជួរម្នាក់ មួយជួរឈរមួយឆ្នាំ'],'sen-hist':['年資補償歷年（每人）','Seniority indemnity by year (per person)','ប្រាក់អតីតភាព តាមឆ្នាំ'],'sub_sen-hist':['一人一列、一年一欄的年資補償金額','One row per person, one column per year','មួយជួរម្នាក់']});
+/* ══════════ v0.4 2026-11-29 外籍幹部資料（Paul：PSJHR 放照片、合約、個人資料、年假；薪資不放，因為當地人資看得到） ══════════
+   資料：DB.expat {id: rec}，跟「網頁編輯」一樣上傳雲端（sheet EXPAT），HR 各台電腦都看得到。不放任何薪資欄位。
+   自動帶入（只在有資料的瀏覽器）：Admin OS 外籍合約（vrt_employees / vrt_contracts / vrt_terminations，只取姓名、護照、國籍、職位、合同起訖、離職日，不取薪資）；
+   簽證／工作證／護照到期讀 HRA Portal「外籍簽證」；房號讀 GASCheck 宿舍「房間歷史」。刪除一次一人、要確認。 */
+const EXP_F=[['name','姓名（英）','Name','ឈ្មោះ'],['nameZh','中文名','Chinese name','ឈ្មោះចិន'],['nick','暱稱','Nickname','ឈ្មោះហៅ'],['nationality','國籍','Nationality','សញ្ជាតិ'],['gender','性別','Gender','ភេទ'],['dob','生日','Date of birth','ថ្ងៃកំណើត','date'],
+ ['position','職位','Position','មុខតំណែង'],['dept','部門','Department','ផ្នែក'],['phone','電話','Phone','ទូរស័ព្ទ'],['email','Email','Email','Email'],['passport','護照號','Passport no.','លេខលិខិតឆ្លងដែន'],['passportExp','護照到期','Passport expiry','ផុតកំណត់លិខិតឆ្លងដែន','date'],
+ ['visaExp','簽證到期','Visa expiry','ផុតកំណត់ទិដ្ឋាការ','date'],['wpExp','工作證到期','Work permit expiry','ផុតកំណត់ប័ណ្ណការងារ','date'],['joinDate','入職日','Join date','ថ្ងៃចូលធ្វើការ','date'],['leaveDate','離職日','Leave date','ថ្ងៃឈប់','date'],
+ ['room','宿舍房號','Room','បន្ទប់'],['alTotal','年假天數／年','Annual leave days/yr','ថ្ងៃឈប់សម្រាកប្រចាំឆ្នាំ','num'],['alUsed','今年已休','Used this year','បានប្រើឆ្នាំនេះ','num'],['emerg','緊急聯絡人','Emergency contact','ទំនាក់ទំនងបន្ទាន់'],['notes','備註','Notes','កំណត់ចំណាំ','area']];
+const EXPS={sel:null,left:false,q:''};
+function EXPD(){if(!DB.expat||typeof DB.expat!=='object')DB.expat={};return DB.expat}
+const expLive=()=>Object.values(EXPD()).filter(r=>r&&!r._deleted);
+const expNN=v=>String(v==null?'':v).toLowerCase().replace(/[\s.\-_()（）]/g,'');
+const expSame=(a,b)=>{if(!a||!b)return false;const x=expNN(a),y=expNN(b);return !!x&&!!y&&(x===y||(Math.min(x.length,y.length)>=3&&(x.indexOf(y)===0||y.indexOf(x)===0)))};
+const expLS=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
+const expD10=v=>String(v||'').slice(0,10);
+function expTouch(r){r.at=nowStamp();DB.sys=DB.sys||{};DB.sys.expat={dirty:true,at:r.at,version:(DB.sys.expat||{}).version||''};persist();if(cloudReady())cloudSync(false)}
+/* Admin OS 合約 → 個人資料＋合同（不取薪資） */
+function expFromAdmin(manual){const E=expLS('vrt_employees')||{},Cn=expLS('vrt_contracts')||{},X=expLS('vrt_terminations')||{};let add=0,upd=0;
+ Object.values(E).forEach(e=>{if(!e||!e.name)return;const cs=Object.values(Cn).filter(c=>c&&c.empId===e.id).sort((a,b)=>String(a.startDate).localeCompare(String(b.startDate))).map(c=>({type:c.type||'',start:expD10(c.startDate),end:expD10(c.endDate)}));
+  const tm=Object.values(X).filter(x=>x&&x.empId===e.id).sort((a,b)=>String(a.lastDay).localeCompare(String(b.lastDay))).pop();
+  let r=expLive().find(x=>x.adminId===e.id)||expLive().find(x=>expSame(x.name,e.name)||expSame(x.nick,e.name)||(e.passport&&x.passport&&expNN(x.passport)===expNN(e.passport)));
+  const isNew=!r;if(isNew){r={id:'X'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:e.name};EXPD()[r.id]=r}
+  const before=JSON.stringify(r);r.adminId=e.id;
+  if(!r.passport&&e.passport)r.passport=e.passport;if(!r.nationality&&e.nationality)r.nationality=e.nationality;if(!r.position&&e.position)r.position=e.position;
+  if(cs.length){r.contracts=cs;if(!r.joinDate)r.joinDate=cs[0].start}if(tm&&tm.lastDay)r.leaveDate=expD10(tm.lastDay);
+  if(isNew){add++;expTouch(r)}else if(JSON.stringify(r)!==before){upd++;expTouch(r)}});
+ if(manual)toast(Object.keys(E).length?tt(`Admin OS 合約：新增 ${add} 人、更新 ${upd} 人（不含薪資）`,`Admin OS contracts: ${add} added, ${upd} updated (no salary)`):tt('這台瀏覽器沒有 Admin OS 外籍合約資料','No Admin OS contract data in this browser'));
+ return add+upd}
+function expVisa(r){try{return xrAll('visa').filter(visaOn).find(o=>(r.passport&&o.passport&&expNN(o.passport)===expNN(r.passport))||expSame(o.nameEn,r.name)||expSame(o.nickname,r.name)||expSame(o.nameEn,r.nick))||null}catch(e){return null}}
+function expRoom(r){const d=expLS('vrt_dorm_hub_v2');const H=(d&&Array.isArray(d.roomHist)?d.roomHist:[]).filter(h=>h&&!h._deleted&&h.kind==='expat'&&(expSame(h.name,r.name)||expSame(h.name,r.nick)||expSame(h.name,r.nameZh)));
+ const cur=H.filter(h=>!h.to||(h.to!=='?'&&h.to>=ymd(TODAY))).sort((a,b)=>String(b.from).localeCompare(String(a.from)))[0];return {room:cur?cur.room:(r.room||''),from:cur?cur.from:'',hist:H.sort((a,b)=>String(b.from||'').localeCompare(String(a.from||'')))}}
+function expEff(r){const v=expVisa(r)||{};return Object.assign({},r,{passportExp:r.passportExp||expD10(v.passportExpiry),visaExp:r.visaExp||expD10(v.visaExpiry),wpExp:r.wpExp||expD10(v.workPermitExpiry),passport:r.passport||v.passport||''})}
+function expDue(d){if(!d)return '';const now=ymd(TODAY),lim=ymd(addD(TODAY,60));return d<now?stChip('crit',tt('已過期','Expired','ផុតកំណត់')+' '+d):d<=lim?stChip('warn',tt('快到期','Due soon','ជិតផុតកំណត់')+' '+d):`<span class="mono">${esc(d)}</span>`}
+const expCur=r=>{const cs=(r.contracts||[]).slice().sort((a,b)=>String(a.start).localeCompare(String(b.start)));return cs[cs.length-1]||null};
+const expLeft=r=>!!(r.leaveDate&&r.leaveDate<ymd(TODAY));
+function expPhoto(r,sz){return r.photo?`<img src="${esc(r.photo)}" alt="" style="width:${sz}px;height:${sz}px;object-fit:cover;border-radius:50%;cursor:zoom-in" onclick="event.stopPropagation();expZoom('${esc(r.id)}')">`:`<div style="width:${sz}px;height:${sz}px;border-radius:50%;background:var(--line);display:flex;align-items:center;justify-content:center;font-size:${sz/2.4}px">👤</div>`}
+function expZoom(id){const r=EXPD()[id];if(!r||!r.photo)return;const m=document.createElement('div');m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:9999;display:flex;align-items:center;justify-content:center;cursor:zoom-out';m.innerHTML=`<img src="${esc(r.photo)}" style="max-width:92vw;max-height:88vh;border-radius:12px">`;m.onclick=()=>m.remove();document.body.appendChild(m)}
+function renderExpat(){if(!EXPS._auto){EXPS._auto=1;try{expFromAdmin(false)}catch(e){}try{xrEnsure()}catch(e){}}
+ const all=expLive().map(expEff),act=all.filter(r=>!expLeft(r)),q=expNN(EXPS.q);
+ const list=(EXPS.left?all:act).filter(r=>!q||expNN([r.name,r.nameZh,r.nick,r.position,r.passport,expRoom(r).room].join(' ')).indexOf(q)>=0).sort((a,b)=>expLeft(a)-expLeft(b)||String(a.name).localeCompare(String(b.name)));
+ const due=act.filter(r=>{const lim=ymd(addD(TODAY,60));const c=expCur(r);return [r.passportExp,r.visaExp,r.wpExp,c&&c.end].some(d=>d&&d<=lim)}).length;
+ let h=pageHead('expat',`<button class="btn" onclick="expFromAdmin(true);rerender()">📥 ${tt('從 Admin OS 合約帶入','Pull from Admin OS contracts','ទាញពី Admin OS')}</button><button class="btn pri" onclick="expEdit()">➕ ${tt('新增外籍幹部','Add expat','បន្ថែម')}</button>`);
+ h+=`<div class="kpis">${kpi(tt('在職外籍','Active expats','បុគ្គលិកបរទេស'),fmt(act.length))}${kpi(tt('60 天內到期（合約／證件）','Due within 60 days','ផុតកំណត់ក្នុង 60 ថ្ងៃ'),fmt(due),'','',due?'warn':'')}${kpi(tt('已離職（留存）','Left (kept)','បានឈប់'),fmt(all.length-act.length))}</div>`;
+ h+=`<div class="note small" style="margin:10px 0">🔒 ${tt('這裡不放薪資。合約、證件、年假、照片會同步雲端給 HR 看；薪資與完整檔案只在 Admin OS「外籍相關 → 完整檔案」。','No salary here. Contracts, documents, leave and photos sync to the cloud for HR; salary and the full file are only in Admin OS → Expat → Full file.','គ្មានប្រាក់ខែនៅទីនេះ')} <a href="#x-hra-cert">🛂 ${tt('簽證／工作證','Visa / work permit','ទិដ្ឋាការ')}</a></div>`;
+ h+=`<div class="panel"><div class="toolbar"><input class="inp grow" placeholder="${esc(t('filter'))}" value="${esc(EXPS.q)}" oninput="EXPS.q=this.value;debounceRender('q_expat')" id="q_expat"><label class="small" style="display:flex;gap:5px;align-items:center;white-space:nowrap"><input type="checkbox" ${EXPS.left?'checked':''} onchange="EXPS.left=this.checked;rerender()">${tt('含已離職','Include left','រួមអ្នកឈប់')}</label></div>`;
+ h+=list.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin-top:10px">${list.map(r=>{const c=expCur(r),rm=expRoom(r);const alL=r.alTotal!=null&&r.alTotal!==''?(+r.alTotal-(+r.alUsed||0)):null;
+   return `<div class="panel" style="cursor:pointer;${expLeft(r)?'opacity:.55':''}" onclick="expEdit('${esc(r.id)}')"><div style="display:flex;gap:12px;align-items:center">${expPhoto(r,64)}<div style="min-width:0"><b style="font-size:15px">${esc(r.name||'—')}</b>${r.nameZh?` <span class="muted">${esc(r.nameZh)}</span>`:''}<div class="small muted">${esc([r.position,r.nationality].filter(Boolean).join(' · '))}</div>${rm.room?`<div class="small">🛏 <b>${esc(rm.room)}</b></div>`:''}</div></div>
+    <div class="small" style="display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin-top:10px"><span>📄 ${tt('合約','Contract','កិច្ចសន្យា')}</span><span>${c?esc(c.start)+' → '+expDue(c.end):'—'}</span><span>🛂 ${tt('簽證','Visa','ទិដ្ឋាការ')}</span><span>${expDue(r.visaExp)||'—'}</span><span>🪪 ${tt('工作證','Permit','ប័ណ្ណការងារ')}</span><span>${expDue(r.wpExp)||'—'}</span><span>📕 ${tt('護照','Passport','លិខិតឆ្លងដែន')}</span><span>${expDue(r.passportExp)||'—'}</span><span>🌴 ${tt('年假','Leave','ច្បាប់')}</span><span>${alL!=null?tt(`剩 ${alL} / ${r.alTotal} 天`,`${alL} / ${r.alTotal} days left`):'—'}</span>${r.leaveDate?`<span>👋 ${tt('離職','Left','ឈប់')}</span><span>${esc(r.leaveDate)}</span>`:''}</div></div>`}).join('')}</div>`
+  :`<p class="muted" style="margin-top:12px">${tt('還沒有外籍幹部資料。按「從 Admin OS 合約帶入」或「新增外籍幹部」。','No expat records yet.','មិនទាន់មានទិន្នន័យ')}</p>`;
+ return h+`</div><div id="expEd"></div>`}
+function expEdit(id){const r=id?EXPD()[id]:{id:'',contracts:[]};if(!r)return;const v=id?expEff(r):r,rm=id?expRoom(r):{hist:[]};EXPS.sel=id||'';
+ const box=document.getElementById('expEd');if(!box)return;const L=f=>f[LANG+1]||f[2];
+ const inp=f=>{const val=f[0]==='room'&&!r.room&&rm.room?'':(r[f[0]]==null?'':r[f[0]]);const ph=f[0]==='room'&&rm.room?rm.room:(v[f[0]]&&!r[f[0]]?v[f[0]]:'');
+  return f[4]==='area'?`<textarea class="inp" id="xf_${f[0]}" rows="3">${esc(val)}</textarea>`:`<input class="inp" id="xf_${f[0]}" type="${f[4]==='date'?'date':f[4]==='num'?'number':'text'}" value="${esc(val)}" ${ph?`placeholder="${esc(ph)}"`:''}>`};
+ box.innerHTML=`<div class="panel mt" style="border:2px solid var(--pri,#3b5bdb)"><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">${expPhoto(r,96)}<div><h2 style="margin:0">${esc(r.name||tt('新增外籍幹部','New expat'))}</h2><label class="btn sm" style="margin-top:6px">📷 ${tt('上傳照片','Upload photo','បញ្ចូលរូប')}<input type="file" accept="image/*" style="display:none" onchange="expPhotoUp(this)"></label>${r.photo?` <button class="btn sm" onclick="expPhotoDel()">🗑 ${tt('刪照片','Remove photo')}</button>`:''}</div><span style="flex:1"></span><button class="btn" onclick="document.getElementById('expEd').innerHTML=''">✕</button></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px 12px;margin-top:12px">${EXP_F.map(f=>`<label class="small" style="${f[4]==='area'?'grid-column:1/-1':''}"><span class="muted">${esc(L(f))}${v[f[0]]&&!r[f[0]]?' · '+tt('自動','auto','ស្វ័យប្រវត្តិ'):''}</span>${inp(f)}</label>`).join('')}</div>
+  <h3 class="mt">📄 ${tt('合同紀錄（只有日期，不含薪資）','Contracts (dates only, no salary)','កិច្ចសន្យា')}</h3><div id="xf_cons">${(r.contracts||[]).map((c,i)=>expConRow(c,i)).join('')}</div><button class="btn sm" onclick="expConAdd()">➕ ${tt('加一份合同','Add contract','បន្ថែម')}</button>
+  ${rm.hist.length?`<h3 class="mt">🛏 ${tt('住房歷史（GASCheck 宿舍）','Room history (GASCheck)','ប្រវត្តិបន្ទប់')}</h3><table class="t"><tbody>${rm.hist.map(h=>`<tr><td><b>${esc(h.room)}</b></td><td>${esc(h.from||'—')} → ${esc(h.to==='?'?tt('已搬出（日期待查）','moved out (date unknown)'):(h.to||tt('目前','now')))}</td><td class="small muted">${esc(h.note||'')}</td></tr>`).join('')}</tbody></table>`:''}
+  <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn pri" onclick="expSave()">💾 ${tt('儲存（自動上傳雲端）','Save (auto-sync)','រក្សាទុក')}</button>${id?`<button class="btn" onclick="expDel()">🗑 ${tt('刪除這個人','Delete this person','លុប')}</button>`:''}</div></div>`;
+ box.scrollIntoView({behavior:'smooth',block:'start'})}
+const expConRow=(c,i)=>`<div class="xf-con" style="margin:4px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><select class="inp" style="width:110px"><option value="probation"${c.type==='probation'?' selected':''}>${tt('試用','Probation')}</option><option value="regular"${c.type!=='probation'?' selected':''}>${tt('正式','Regular')}</option></select><input class="inp" style="width:160px" type="date" value="${esc(c.start||'')}"><span>→</span><input class="inp" style="width:160px" type="date" value="${esc(c.end||'')}"><button class="btn sm" onclick="this.parentNode.remove()">✕</button></div>`;
+function expConAdd(){const d=document.getElementById('xf_cons');if(d)d.insertAdjacentHTML('beforeend',expConRow({},0))}
+let EXP_PH=undefined;
+function expPhotoUp(inp){const f=inp.files&&inp.files[0];if(!f)return;const img=new Image(),u=URL.createObjectURL(f);img.onload=()=>{let s=320,q=.8,out='';for(let k=0;k<8;k++){const c=document.createElement('canvas'),sc=Math.min(1,s/Math.max(img.width,img.height));c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',q);if(out.length<40000)break;s=Math.round(s*.85);q=Math.max(.5,q-.05)}
+  URL.revokeObjectURL(u);EXP_PH=out;const r=EXPS.sel&&EXPD()[EXPS.sel];if(r){r.photo=out;expTouch(r);rerender();expEdit(r.id)}else{toast(tt('照片會在儲存時一起存','Photo will be saved with the record'))}};img.src=u}
+function expPhotoDel(){const r=EXPD()[EXPS.sel];if(!r||!r.photo)return;if(!confirm(tt('刪除這一張照片？','Remove this photo?')))return;delete r.photo;expTouch(r);rerender();expEdit(r.id)}
+function expSave(){const g=k=>{const e=document.getElementById('xf_'+k);return e?e.value.trim():''};const name=g('name');if(!name){toast(tt('請填姓名','Name required','ត្រូវការឈ្មោះ'));return}
+ let r=EXPS.sel&&EXPD()[EXPS.sel];if(!r){r={id:'X'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)};EXPD()[r.id]=r;if(EXP_PH)r.photo=EXP_PH}
+ EXP_F.forEach(f=>{const v=g(f[0]);if(v)r[f[0]]=f[4]==='num'?+v:v;else delete r[f[0]]});
+ r.contracts=[...document.querySelectorAll('#xf_cons .xf-con')].map(row=>{const s=row.querySelectorAll('select,input');return {type:s[0].value,start:s[1].value,end:s[2].value}}).filter(c=>c.start||c.end);
+ EXP_PH=undefined;expTouch(r);toast(tt('已儲存，會自動上傳雲端','Saved; syncing to cloud','បានរក្សាទុក'));rerender();expEdit(r.id)}
+function expDel(){const r=EXPD()[EXPS.sel];if(!r)return;if(!confirm(tt(`刪除 ${r.name} 的外籍資料？（只刪這一人；離職建議填離職日保留紀錄）`,`Delete ${r.name}? (only this person; for leavers, fill the leave date instead)`)))return;r._deleted=true;expTouch(r);EXPS.sel=null;rerender()}
+RENDER.expat=renderExpat;
+Object.assign(T,{expat:['外籍幹部','Expat staff','បុគ្គលិកបរទេស'],sub_expat:['照片、個人資料、合約、證件到期、年假、宿舍房號（不含薪資）','Photo, personal data, contracts, document expiry, leave, room (no salary)','រូបថត ព័ត៌មាន កិច្ចសន្យា ច្បាប់ បន្ទប់']});
 /* ---------- v0.3.4 雲端刪除核可（HRA-PAY、HRA Portal、GASCheck、GA-EXP、VRT ERP、VRT HR 共用） ----------
    各平台要刪雲端資料時，del-guard 會先攔下、私訊 Paul 一個連結（#delok/…）；Paul 在這裡按核可／不核可，
    決定存在 VRT HR 雲端設定（config.delok），各平台每 2 分鐘讀一次，核可的下一次同步才真的刪。 */
