@@ -15,7 +15,7 @@ main{max-width:860px;margin:0 auto;padding:12px 14px 30px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;transition:transform .12s;position:relative}.card:active,.card:hover{transform:translateY(-2px);border-color:var(--acc)}
 .card .ic{font-size:28px}.card b{display:block;margin-top:4px;line-height:1.35}.card small{color:var(--sub);display:block;margin-top:3px}.card .last{margin-top:6px;font-size:12px;color:var(--ok)}
 .tag{position:absolute;top:10px;right:10px;font-size:11px;background:#fef3c7;color:#92400e;border-radius:99px;padding:2px 8px;font-weight:700}
-.q{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}.q h3{margin:0 0 10px;font-size:15px;line-height:1.55}.q .svg{text-align:center;margin:0 0 10px}
+.q{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}.q h3{margin:0 0 10px;font-size:15px;line-height:1.55}.q .svg{text-align:center;margin:0 0 10px}.say{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:1px 7px;font-size:14px;cursor:pointer;vertical-align:middle}
 .opts{display:grid;gap:6px}.opts button{text-align:left;border:2px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;padding:10px 12px;font:inherit;cursor:pointer;line-height:1.45}.opts button.on{border-color:var(--acc);background:rgba(37,99,235,.12)}
 .opts.tf{grid-template-columns:1fr 1fr}.opts.tf button{text-align:center;font-weight:800}
 .lk{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.lk button{padding:10px 0;text-align:center;border:2px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;font:inherit;font-weight:800;cursor:pointer}.lk button.on{border-color:var(--acc);background:var(--acc);color:#fff}
@@ -39,7 +39,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px
 <header><a href="index.html">◀ VRT HR</a><h1 id="ttl">🧠 測驗中心</h1>
 <div class="lang" id="lang"><button data-l="0">中</button><button data-l="1">EN</button><button data-l="2">ខ្មែរ</button></div></header>
 <main id="app"></main>
-<script src="quiz-data.js"></script><script src="quiz-type16.js"></script><script src="quiz-know1.js"></script><script src="quiz-know2.js"></script><script src="quiz-know3.js"></script><script src="quiz-know4.js"></script><script src="quiz-know5.js"></script><script>
+<script src="quiz-data.js"></script><script src="quiz-type16.js"></script><script src="quiz-know1.js"></script><script src="quiz-know2.js"></script><script src="quiz-know3.js"></script><script src="quiz-know4.js"></script><script src="quiz-know5.js"></script><script src="quiz-know6.js"></script><script>
 /* 測驗中心 v2（2026-11-26）
    · 中／英／柬三語切換；每份正式測驗約 60 分鐘、有倒數計時，時間到自動交卷。
    · 練習模式：交卷看分數與每題詳解。考試模式：不顯示成績，下載答案檔（JSON）交給 HR，由「HR 批次閱卷」統一改。
@@ -75,7 +75,7 @@ const U={
  yourType:["你的工作性格類型","Your work personality type","ប្រភេទបុគ្គលិកលក្ខណៈការងាររបស់អ្នក"],str:["💪 優點","💪 Strengths","💪 ចំណុចខ្លាំង"],blind:["⚠️ 盲點","⚠️ Blind spots","⚠️ ចំណុចខ្វះខាត"],comm:["💬 怎麼和他溝通","💬 How to communicate","💬 របៀបទំនាក់ទំនង"],mgmt:["🧭 管理／帶人建議","🧭 Management tips","🧭 ការណែនាំការគ្រប់គ្រង"],
  axes:["四個面向比例","Four axes","សមាមាត្រ ៤ ផ្នែក"],typeNote:["類型是傾向不是標籤；比例接近 50% 代表兩邊都常用。","A type is a preference, not a label; ratios near 50% mean you use both sides.","ប្រភេទគឺជាទំនោរ មិនមែនស្លាកទេ សមាមាត្រជិត ៥០% មានន័យថាអ្នកប្រើទាំងពីរខាង។"],
  lk1:["很不像我","Not like me","មិនដូចខ្ញុំ"],lk5:["很像我","Very like me","ដូចខ្ញុំណាស់"],T:["對","True","ត្រូវ"],F:["錯","False","ខុស"],
- review:["看解答","Review","មើលចម្លើយ"],del:["刪除","Delete","លុប"],delAsk:["刪除這筆紀錄？","Delete this record?","លុបកំណត់ត្រានេះ?"],
+ review:["看解答","Review","មើលចម្លើយ"],study:["📖 教材與重點（可朗讀）","📖 Study notes (read aloud)","📖 មេរៀន និងចំណុចសំខាន់ (អានឮ)"],studyD:["先讀懂再考：每題的正確答案和白話解說都整理在這裡，按 🔊 可以用手機唸給你聽。","Learn first, then test: every answer and plain explanation is here; tap 🔊 to have your phone read it aloud.","រៀនសិន ទើបប្រឡង៖ ចម្លើយ និងការពន្យល់ងាយៗ មាននៅទីនេះ ចុច 🔊 ដើម្បីឱ្យទូរសព្ទអានឮ។"],readAll:["🔊 全部朗讀","🔊 Read all","🔊 អានទាំងអស់"],stopRead:["⏹ 停止","⏹ Stop","⏹ ឈប់"],noVoice:["這台手機沒有這個語言的語音，請改用其他語言或在系統設定安裝語音。","This phone has no voice for this language; switch language or install a voice in system settings.","ទូរសព្ទនេះគ្មានសំឡេងសម្រាប់ភាសានេះ សូមប្តូរភាសា ឬដំឡើងសំឡេងក្នុងការកំណត់។"],del:["刪除","Delete","លុប"],delAsk:["刪除這筆紀錄？","Delete this record?","លុបកំណត់ត្រានេះ?"],
  building:["題庫建置中，每晚增加","Being built – new items every night","កំពុងរៀបចំ បន្ថែមរៀងរាល់យប់"],growing:["題庫增加中","More items coming","កំពុងបន្ថែម"],allCats:["◀ 全部分類","◀ All categories","◀ ប្រភេទទាំងអស់"],
  old:["（中文版）","(Chinese only)","(ភាសាចិនប៉ុណ្ណោះ)"],tests:["份測驗","tests","តេស្ត"],quizAt:["測驗中心","Quiz Center","មជ្ឈមណ្ឌលតេស្ត"]
 };
@@ -133,10 +133,27 @@ function intro(id){stopTick();T=byId(id);VIEW=()=>intro(id);
    '<div class="kv"><div><b>'+T.q.length+'</b><small>'+u('items')+'</small></div><div><b>'+T.min+'</b><small>'+u('min')+'</small></div><div><b>'+(T.pass||'—')+'</b><small>'+u('pass')+'</small></div></div>'+
    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><input id="nm" placeholder="'+esc(u('name'))+'" value="'+esc(LS.get('quiz_who',''))+'"><input id="emp" placeholder="'+esc(u('empNo'))+'" value="'+esc(LS.get('quiz_emp',''))+'"></div>'+
    '<div class="mode"><label class="'+(MODE==='practice'?'on':'')+'"><input type="radio" name="md" value="practice"'+(MODE==='practice'?' checked':'')+'><span><b>'+u('practice')+'</b><br><small class="note">'+u('practiceD')+'</small></span></label><label class="'+(MODE==='exam'?'on':'')+'"><input type="radio" name="md" value="exam"'+(MODE==='exam'?' checked':'')+'><span><b>'+u('exam')+'</b><br><small class="note">'+u('examD')+'</small></span></label></div>'+
-   '<div style="display:flex;gap:8px"><button class="btn g" id="back">'+u('back')+'</button><button class="btn" id="go" style="flex:1">'+u('start')+'</button></div></div>';
+   '<button class="btn g" id="study" style="width:100%;margin-bottom:8px">'+u('study')+'</button><div style="display:flex;gap:8px"><button class="btn g" id="back">'+u('back')+'</button><button class="btn" id="go" style="flex:1">'+u('start')+'</button></div></div>';
   $('app').innerHTML=x;scrollTo(0,0);
   document.querySelectorAll('[name=md]').forEach(r=>r.onchange=()=>{MODE=r.value;document.querySelectorAll('.mode label').forEach(l=>l.classList.toggle('on',l.querySelector('input').checked))});
-  $('back').onclick=home;$('go').onclick=()=>{WHO=$('nm').value.trim();EMP=$('emp').value.trim();if(!WHO){$('nm').focus();$('nm').placeholder=u('needName');$('nm').style.borderColor='var(--bad)';return}LS.set('quiz_who',WHO);LS.set('quiz_emp',EMP);begin()}}
+  $('study').onclick=()=>lesson(id);$('back').onclick=home;$('go').onclick=()=>{WHO=$('nm').value.trim();EMP=$('emp').value.trim();if(!WHO){$('nm').focus();$('nm').placeholder=u('needName');$('nm').style.borderColor='var(--bad)';return}LS.set('quiz_who',WHO);LS.set('quiz_emp',EMP);begin()}}
+/* 2026-11-29 Paul：測驗要有教材、聲音解說 → 每份測驗都有「📖 教材與重點」：測驗自帶的課文（t.lesson：[{h,p,svg}]）＋每題正確答案與詳解整理成講義；🔊 用手機內建語音朗讀（中／英／高棉，看手機有沒有該語言的語音） */
+function say(txt,queue){try{const S=window.speechSynthesis;if(!S)return;if(!queue)S.cancel();const lang=['zh-TW','en-US','km-KH'][LI],u2=new SpeechSynthesisUtterance(txt);u2.lang=lang;
+  const vs=S.getVoices(),v=vs.find(v=>v.lang&&v.lang.replace('_','-').toLowerCase().startsWith(lang.slice(0,2).toLowerCase())&&(LI!==0||/TW|HK|Hant|zh/i.test(v.lang)));if(v)u2.voice=v;else if(vs.length&&LI===2){const e=$('voiceMsg');if(e)e.textContent=u('noVoice')}
+  u2.rate=LI===0?0.95:0.9;S.speak(u2)}catch(e){}}
+function stopSay(){try{speechSynthesis.cancel()}catch(e){}}
+const ansTxt=q=>q.t==='tf'?(q.a===0?u('T'):u('F')):q.t==='likert'?'':L(q.o[q.a]);
+function lesson(id){stopTick();stopSay();T=byId(id);VIEW=()=>lesson(id);
+  let x='<div class="res"><div style="font-size:28px">'+T.icon+'</div><b style="font-size:18px">'+esc(L(T.title))+'</b><p class="note" style="line-height:1.6">'+u('studyD')+'</p><div class="note" id="voiceMsg" style="color:#d97706"></div>'+
+   '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn g" id="back">'+u('back')+'</button><button class="btn" id="rall">'+u('readAll')+'</button><button class="btn g" id="rstop">'+u('stopRead')+'</button><button class="btn ok" id="go">'+u('start')+'</button></div></div>';
+  (T.lesson||[]).forEach((s,i)=>{x+='<div class="q lsn"><h3>'+esc(L(s.h))+' <button class="say" data-ls="'+i+'">🔊</button></h3>'+(s.svg?'<div class="svg">'+s.svg+'</div>':'')+'<p style="line-height:1.7;white-space:pre-line">'+esc(L(s.p))+'</p></div>'});
+  if(T.kind==='score')x+=T.q.map((q,i)=>'<div class="ans"><b>'+(i+1)+'. '+esc(L(q.q))+'</b> <button class="say" data-sq="'+i+'">🔊</button>'+(q.svg?'<div style="max-width:200px;margin:4px 0">'+q.svg+'</div>':'')+'<br>✅ <b>'+esc(ansTxt(q))+'</b><span class="ex">💡 '+esc(L(q.ex))+'</span></div>').join('');
+  $('app').innerHTML=x;scrollTo(0,0);
+  const qs=i=>{const q=T.q[i];return L(q.q)+'。'+u('correct')+'：'+ansTxt(q)+'。'+L(q.ex)};
+  document.querySelectorAll('[data-sq]').forEach(b=>b.onclick=()=>say(qs(+b.dataset.sq)));
+  document.querySelectorAll('[data-ls]').forEach(b=>b.onclick=()=>{const s=T.lesson[+b.dataset.ls];say(L(s.h)+'。'+L(s.p))});
+  $('rall').onclick=()=>{stopSay();(T.lesson||[]).forEach(s=>say(L(s.h)+'。'+L(s.p),1));if(T.kind==='score')T.q.forEach((q,i)=>say((i+1)+'. '+qs(i),1))};
+  $('rstop').onclick=stopSay;$('back').onclick=()=>{stopSay();intro(id)};$('go').onclick=()=>{stopSay();intro(id)}}
 function shuffle(n){const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 const nOpt=q=>q.t==='tf'?2:q.t==='ab'?2:q.t==='likert'?0:q.o.length;
 function begin(){ANS=Array(T.q.length).fill(null);ORD=T.q.map(q=>q.t==='tf'||q.t==='ab'||q.t==='likert'?null:shuffle(nOpt(q)));T0=Date.now();save();paint()}
@@ -188,7 +205,7 @@ function resultBody(t,rec){const g=grade(t,rec.ans);let h='';
     const tags={};t.q.forEach((q,i)=>{const k=q.tag||'-';tags[k]=tags[k]||[0,0];tags[k][1]++;if(rec.ans[i]===q.a)tags[k][0]++});
     if(Object.keys(tags).length>1)h+='<div class="chips">'+Object.entries(tags).map(([k,v])=>'<span>'+({geo:'🌏',bio:'🧬',riddle:'🤔',culture:'🎎',brand:'🏷️',logic:'🧮',img:'🖼️',fact:'✅'}[k]||'•')+' '+v[0]+'/'+v[1]+'</span>').join('')+'</div>';
     h+=t.q.slice(0,(rec.ans&&rec.ans.length)||t.q.length).map((q,i)=>{const a=rec.ans[i],r=a===q.a,opt=v=>v==null?u('none'):q.t==='tf'?(v===0?u('T'):u('F')):L(q.o[v]);
-      return '<div class="ans'+(r?'':' x')+'"><b>'+(i+1)+'. '+(r?'✅':'❌')+' '+esc(L(q.q))+'</b>'+(q.svg?'<div style="max-width:180px;margin:4px 0">'+q.svg+'</div>':'')+'<br>'+u('correct')+'：<b>'+esc(opt(q.a))+'</b>'+(r?'':'（'+u('yours')+'：'+esc(opt(a))+'）')+'<span class="ex">💡 '+esc(L(q.ex))+'</span></div>'}).join('')}
+      return '<div class="ans'+(r?'':' x')+'"><b>'+(i+1)+'. '+(r?'✅':'❌')+' '+esc(L(q.q))+'</b>'+(q.svg?'<div style="max-width:180px;margin:4px 0">'+q.svg+'</div>':'')+'<br>'+u('correct')+'：<b>'+esc(opt(q.a))+'</b>'+(r?'':'（'+u('yours')+'：'+esc(opt(a))+'）')+'<span class="ex">💡 '+esc(L(q.ex))+' <button class="say" data-rq="'+i+'">🔊</button></span></div>'}).join('')}
   else if(t.kind==='type16'){const p=t.profiles[g.code];
     h+='<p class="note">'+u('yourType')+'</p><div class="big">'+g.code+'</div><p style="font-size:20px;font-weight:800;margin:0">'+esc(L(p.n))+'</p><p style="line-height:1.6">'+esc(L(p.d))+'</p><h4>'+u('axes')+'</h4>'+
       g.ax.map(x=>{const A=t.axes[x.k];return '<div class="dim"><small>'+esc(L(A[2]))+'</small><div class="t"><span>'+x.k[0]+' '+esc(L(A[0]))+' '+x.a+'%</span><span>'+x.b+'% '+esc(L(A[1]))+' '+x.k[1]+'</span></div><div class="b"><i style="width:'+x.a+'%;background:#2563eb"></i><i style="width:'+x.b+'%;background:#f59e0b"></i></div></div>'}).join('')+
@@ -201,7 +218,7 @@ function showResult(t,rec,fromHist,auto){stopTick();T=t;VIEW=()=>showResult(t,re
   let h='<div class="res">'+(auto?'<p style="color:var(--bad);font-weight:800">'+u('timeUp')+'</p>':'')+'<b style="font-size:17px">'+t.icon+' '+esc(L(t.title))+' — '+u('result')+'</b><div class="note">👤 '+esc(rec.who||'—')+(rec.emp?' · '+esc(rec.emp):'')+' · '+loc(rec.at)+'</div>'+resultBody(t,rec)+'</div>';
   if(!fromHist)h+=sendBox(rec);
   h+='<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="again">'+u('again')+'</button><button class="btn g" id="copy">'+u('copy')+'</button><button class="btn g" id="home">'+u('home')+'</button>'+(fromHist?'<button class="btn g" id="delh" style="color:var(--bad)">'+u('del')+'</button>':'')+'</div>';
-  $('app').innerHTML=h;scrollTo(0,0);$('again').onclick=()=>intro(t.id);$('home').onclick=home;
+  $('app').innerHTML=h;scrollTo(0,0);$('again').onclick=()=>intro(t.id);$('home').onclick=home;document.querySelectorAll('[data-rq]').forEach(b=>b.onclick=()=>{const q=t.q[+b.dataset.rq];say(L(q.q)+'。'+u('correct')+'：'+ansTxt(q)+'。'+L(q.ex))});
   $('copy').onclick=()=>{try{navigator.clipboard.writeText(msgText(rec))}catch(e){}$('copy').textContent=u('copied')};
   if($('delh'))$('delh').onclick=()=>{if(!confirm(u('delAsk')))return;LS.set('quiz_hist2',HIST().filter(r=>r.at!==rec.at));home()};
   if(!fromHist)bindSend(rec)}
