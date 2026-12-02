@@ -1821,7 +1821,7 @@ async function cloudSync(manual,filt){
   const man=await cget({action:'hr_manifest'}); CLOUD.url=man.url||''; const files=man.files||[]; CLOUD.files=files.length; CLOUD.man=files; const ok=x=>!filt||filt(x.rep,batchYear(x));
   for(const k of (DB.dropq||[]).splice(0)){try{await cpost({action:'hr_drop',key:k})}catch(e){(DB.dropq=DB.dropq||[]).push(k)}/* 刪雲端要 Paul 核可：沒核可就留著下次再試 */}
   const justPushed=new Set();
-  DB.sys=DB.sys||{};for(const nm of ['edits','config','expat']){if(DB.sys[nm]&&DB.sys[nm].dirty){cloudSetState('busy',tt('上傳網頁編輯…','Uploading edits…'));await pushSys(nm);justPushed.add(nm);persist()}}
+  DB.sys=DB.sys||{};if(DB.sys.expat&&DB.sys.expat.dirty){DB.sys.edits=Object.assign(DB.sys.edits||{},{dirty:true});DB.sys.expat.dirty=false}for(const nm of ['edits','config']){if(DB.sys[nm]&&DB.sys[nm].dirty){cloudSetState('busy',tt('上傳網頁編輯…','Uploading edits…'));await pushSys(nm);justPushed.add(nm);persist()}}
   for(const f of (DB.hrfiles||[]).filter(f=>(f.dirty||!f.version)&&ok(f))){await pushBatch(f);justPushed.add(f.key);pushed++;persist();CLOUD.man=CLOUD.man.filter(m=>m.key!==f.key).concat([{key:f.key,rep:f.rep,label:f.label,range:f.range,year:f.year,asof:f.asof,version:f.version}]);CLOUD.files=CLOUD.man.length}
   /* v0.2.11 先下載小又重要的（網頁編輯、員工、薪資設定…），出勤最後；某一批失敗不會卡住後面的，照片也照常同步 */
   const pri=m=>SYS_REPS.has(m.rep)?0:m.rep==='att'?2:1;const fails=[];const todo=files.slice().sort((x,y)=>pri(x)-pri(y)||String(y.asof||'').localeCompare(String(x.asof||'')));let ix=0;
@@ -3141,7 +3141,7 @@ function resolveC(i,pick){const x=(DB.conflicts||[])[i];if(!x)return;const e=(ED
  DB.conflicts.splice(i,1);applyEdits(x.ds);persist();if((DB.conflicts||[]).length)openConflicts();else{closeDrawer();rerender()}}
 
 /* ---------- cloud: edits + config travel as two small batches (sheet EDITS / CONFIG) ---------- */
-function sysRows(name){if(name==='expat')return Object.values(DB.expat||{}).filter(r=>r&&r.id).map(r=>({ds:'expat',rk:r.id,at:r.at||'',data:JSON.stringify(r)}));if(name==='edits'){const out=[];const E=EDITS();for(const ds of Object.keys(E))for(const [rk,e] of Object.entries(E[ds]))out.push({ds,rk,at:e.at||'',data:JSON.stringify(e)});(DB.edq||[]).forEach(q=>out.push({ds:q.ds,rk:q.rk,at:q.at,data:JSON.stringify({revert:1})}));return out}
+function sysRows(name){if(name==='expat')return Object.values(DB.expat||{}).filter(r=>r&&r.id).map(r=>({ds:'expat',rk:r.id,at:r.at||'',data:JSON.stringify(r)}));if(name==='edits'){const out=[];const E=EDITS();for(const ds of Object.keys(E))for(const [rk,e] of Object.entries(E[ds]))out.push({ds,rk,at:e.at||'',data:JSON.stringify(e)});(DB.edq||[]).forEach(q=>out.push({ds:q.ds,rk:q.rk,at:q.at,data:JSON.stringify({revert:1})}));Object.values(DB.expat||{}).filter(r=>r&&r.id).forEach(r=>out.push({ds:'__expat',rk:r.id,at:r.at||'',data:JSON.stringify(r)}));return out}
  return [{ds:'config',rk:'all',at:(DB.sys&&DB.sys.config&&DB.sys.config.at)||nowStamp(),data:JSON.stringify(C())}]}
 async function pushSys(name){const rows=sysRows(name);const cols=['ds','rk','at','data'],types=['s','s','s','s'];const n=Math.max(1,Math.ceil(rows.length/2500));let ver=null;
  for(let i=0;i<n;i++){const chunk=rows.slice(i*2500,(i+1)*2500).map(r=>cols.map(c=>r[c]));const meta=i===n-1?{rep:name,fn:'PSJHR',file:'psjhr-web',label:name==='edits'?'網頁編輯':name==='expat'?'外籍幹部':'設定',range:['',''],asof:'',year:'',totals:{n:rows.length},checks:[],at:nowStamp(),user:'paul.weng'}:null;
@@ -3152,7 +3152,7 @@ async function pullSys(m){const name=m.rep;let rows=[],off=0,total=+m.rows||0;
  const cols=PJ(m.cols)||['ds','rk','at','data'];const objs=rows.map(a=>{const o={};cols.forEach((c,k)=>o[c]=a[k]);return o});
  if(name==='expat'){const X=DB.expat||(DB.expat={});for(const o of objs){let e;try{e=JSON.parse(o.data)}catch(x){continue}if(!e||!e.id)continue;const mine=X[e.id];if(!mine||String(mine.at||'')<String(e.at||''))X[e.id]=e}}
  else if(name==='config'){const r=objs.find(o=>o.ds==='config');if(r){const mine=DB.sys&&DB.sys.config;if(!(mine&&mine.dirty&&mine.at>r.at)){try{DB.config=JSON.parse(r.data)}catch(e){}}}}
- else{const E=EDITS();for(const o of objs){let e;try{e=JSON.parse(o.data)}catch(x){continue}const ed=E[o.ds]||(E[o.ds]={});const mine=ed[o.rk];
+ else{const E=EDITS();for(const o of objs){let e;try{e=JSON.parse(o.data)}catch(x){continue}if(o.ds==='__expat'){const X=DB.expat||(DB.expat={});if(e&&e.id&&(!X[e.id]||String(X[e.id].at||'')<String(e.at||'')))X[e.id]=e;continue}const ed=E[o.ds]||(E[o.ds]={});const mine=ed[o.rk];
    if(e.revert){if(mine&&(mine.at||'')<=o.at){const cur=edSource(o.ds,o.rk);if(cur&&mine.base)Object.assign(cur,mine.base);delete ed[o.rk]}continue}
    if(!mine||(mine.at||'')<(e.at||''))ed[o.rk]=e}
   ED_DS.forEach(ds=>applyEdits(ds))}
@@ -4703,7 +4703,7 @@ Object.assign(T,{union:['工會','Trade union','សហជីព'],sub_union:['�
    資料：DB.expat {id: rec}，跟「網頁編輯」一樣上傳雲端（sheet EXPAT），HR 各台電腦都看得到。不放任何薪資欄位。
    自動帶入（只在有資料的瀏覽器）：Admin OS 外籍合約（vrt_employees / vrt_contracts / vrt_terminations，只取姓名、護照、國籍、職位、合同起訖、離職日，不取薪資）；
    簽證／工作證／護照到期讀 HRA Portal「外籍簽證」；房號讀 GASCheck 宿舍「房間歷史」。刪除一次一人、要確認。 */
-const EXP_F=[['name','姓名（英）','Name','ឈ្មោះ'],['nameZh','中文名','Chinese name','ឈ្មោះចិន'],['nick','暱稱','Nickname','ឈ្មោះហៅ'],['nationality','國籍','Nationality','សញ្ជាតិ'],['gender','性別','Gender','ភេទ'],['dob','生日','Date of birth','ថ្ងៃកំណើត','date'],
+const EXP_F=[['empNo','員工號','Employee no.','លេខបុគ្គលិក'],['name','姓名（英）','Name','ឈ្មោះ'],['nameZh','中文名','Chinese name','ឈ្មោះចិន'],['nick','暱稱','Nickname','ឈ្មោះហៅ'],['nationality','國籍','Nationality','សញ្ជាតិ'],['gender','性別','Gender','ភេទ'],['dob','生日','Date of birth','ថ្ងៃកំណើត','date'],
  ['position','職位','Position','មុខតំណែង'],['dept','部門','Department','ផ្នែក'],['phone','電話','Phone','ទូរស័ព្ទ'],['email','Email','Email','Email'],['passport','護照號','Passport no.','លេខលិខិតឆ្លងដែន'],['passportExp','護照到期','Passport expiry','ផុតកំណត់លិខិតឆ្លងដែន','date'],
  ['visaExp','簽證到期','Visa expiry','ផុតកំណត់ទិដ្ឋាការ','date'],['wpExp','工作證到期','Work permit expiry','ផុតកំណត់ប័ណ្ណការងារ','date'],['joinDate','入職日','Join date','ថ្ងៃចូលធ្វើការ','date'],['leaveDate','離職日','Leave date','ថ្ងៃឈប់','date'],
  ['room','宿舍房號','Room','បន្ទប់'],['alTotal','年假天數／年','Annual leave days/yr','ថ្ងៃឈប់សម្រាកប្រចាំឆ្នាំ','num'],['alUsed','今年已休','Used this year','បានប្រើឆ្នាំនេះ','num'],['emerg','緊急聯絡人','Emergency contact','ទំនាក់ទំនងបន្ទាន់'],['notes','備註','Notes','កំណត់ចំណាំ','area']];
@@ -4714,7 +4714,7 @@ const expNN=v=>String(v==null?'':v).toLowerCase().replace(/[\s.\-_()（）]/g,''
 const expSame=(a,b)=>{if(!a||!b)return false;const x=expNN(a),y=expNN(b);return !!x&&!!y&&(x===y||(Math.min(x.length,y.length)>=3&&(x.indexOf(y)===0||y.indexOf(x)===0)))};
 const expLS=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
 const expD10=v=>String(v||'').slice(0,10);
-function expTouch(r){r.at=nowStamp();DB.sys=DB.sys||{};DB.sys.expat={dirty:true,at:r.at,version:(DB.sys.expat||{}).version||''};persist();if(cloudReady())cloudSync(false)}
+function expTouch(r){r.at=nowStamp();DB.sys=DB.sys||{};/* 2026-12-02：雲端後端不認得 EXPAT 表→同步失敗；外籍幹部改跟「網頁編輯」(EDITS) 一起上傳 */DB.sys.edits=Object.assign(DB.sys.edits||{},{dirty:true,at:r.at});persist();if(cloudReady())cloudSync(false)}
 /* Admin OS 合約 → 個人資料＋合同（不取薪資） */
 function expFromAdmin(manual){const E=expLS('vrt_employees')||{},Cn=expLS('vrt_contracts')||{},X=expLS('vrt_terminations')||{};let add=0,upd=0;
  Object.values(E).forEach(e=>{if(!e||!e.name)return;const cs=Object.values(Cn).filter(c=>c&&c.empId===e.id).sort((a,b)=>String(a.startDate).localeCompare(String(b.startDate))).map(c=>({type:c.type||'',start:expD10(c.startDate),end:expD10(c.endDate)}));
@@ -4770,9 +4770,21 @@ function expEdit(id){const r=id?EXPD()[id]:{id:'',contracts:[]};if(!r)return;con
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px 12px;margin-top:12px">${EXP_F.map(f=>`<label class="small" style="${f[4]==='area'?'grid-column:1/-1':''}"><span class="muted">${esc(L(f))}${v[f[0]]&&!r[f[0]]?' · '+tt('自動','auto','ស្វ័យប្រវត្តិ'):''}</span>${inp(f)}</label>`).join('')}</div>
   <h3 class="mt">📄 ${tt('合同紀錄（只有日期，不含薪資）','Contracts (dates only, no salary)','កិច្ចសន្យា')}</h3><div id="xf_cons">${(r.contracts||[]).map((c,i)=>expConRow(c,i)).join('')}</div><button class="btn sm" onclick="expConAdd()">➕ ${tt('加一份合同','Add contract','បន្ថែម')}</button>
   ${rm.hist.length?`<h3 class="mt">🛏 ${tt('住房歷史（GASCheck 宿舍）','Room history (GASCheck)','ប្រវត្តិបន្ទប់')}</h3><table class="t"><tbody>${rm.hist.map(h=>`<tr><td><b>${esc(h.room)}</b></td><td>${esc(h.from||'—')} → ${esc(h.to==='?'?tt('已搬出（日期待查）','moved out (date unknown)'):(h.to||tt('目前','now')))}</td><td class="small muted">${esc(h.note||'')}</td></tr>`).join('')}</tbody></table>`:''}
+  ${id?expAttHTML(r):''}
   <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn pri" onclick="expSave()">💾 ${tt('儲存（自動上傳雲端）','Save (auto-sync)','រក្សាទុក')}</button>${id?`<button class="btn" onclick="expDel()">🗑 ${tt('刪除這個人','Delete this person','លុប')}</button>`:''}</div></div>`;
  box.scrollIntoView({behavior:'smooth',block:'start'})}
 const expConRow=(c,i)=>`<div class="xf-con" style="margin:4px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><select class="inp" style="width:110px"><option value="probation"${c.type==='probation'?' selected':''}>${tt('試用','Probation')}</option><option value="regular"${c.type!=='probation'?' selected':''}>${tt('正式','Regular')}</option></select><input class="inp" style="width:160px" type="date" value="${esc(c.start||'')}"><span>→</span><input class="inp" style="width:160px" type="date" value="${esc(c.end||'')}"><button class="btn sm" onclick="this.parentNode.remove()">✕</button></div>`;
+/* 2026-12-02 Paul：外籍不打卡，考勤跟著工廠作息：上班 07:15–07:25、下班 16:30–16:45；工廠有加班的日子下班 18:30–18:38。
+   工廠上班日／加班日從 PSJHR 打卡彙總（attsum）判斷：當天有打卡的人數 ≥ 50 才算上班日，平均實際工時 ≥ 9 小時算加班日。不是個人打卡紀錄。 */
+const EXPA={ym:''};
+function expFacDays(){const D={};Object.values(DB.attsum||{}).forEach(S=>Object.entries((S&&S.days)||{}).forEach(([d,a])=>{const k=String(d).slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;const o=D[k]||(D[k]={p:0,h:0});o.p+=+a[1]||0;o.h+=+a[2]||0}));return D}
+function expAttHTML(r){const D=expFacDays(),from=expD10(r.joinDate)||'2019-01-01',to=expD10(r.leaveDate)||'9999';const days=Object.keys(D).filter(d=>D[d].p>=50&&d>=from&&d<=to).sort();if(!days.length)return '';
+ const yms=[...new Set(days.map(d=>d.slice(0,7)))].sort().reverse();const ym=yms.includes(EXPA.ym)?EXPA.ym:yms[0];const md=days.filter(d=>d.slice(0,7)===ym);const ot=d=>D[d].p&&D[d].h/D[d].p>=9;
+ const wk=d=>[tt('日','Sun'),tt('一','Mon'),tt('二','Tue'),tt('三','Wed'),tt('四','Thu'),tt('五','Fri'),tt('六','Sat')][new Date(d+'T12:00:00').getDay()];
+ return `<h3 class="mt">🕘 ${tt('考勤（跟著工廠作息，外籍不打卡）','Attendance (follows factory hours; expats do not clock in)','វត្តមាន')}</h3><div class="small muted">${tt('上班 07:15–07:25 · 下班 16:30–16:45 · 工廠加班日 18:30–18:38。上班日、加班日依全廠打卡判斷，不是個人打卡。','In 07:15–07:25 · out 16:30–16:45 · factory overtime days 18:30–18:38. Working/overtime days come from factory-wide punches, not personal punches.')}</div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">${yms.slice(0,24).map(m=>`<button class="btn sm${m===ym?' pri':''}" onclick="EXPA.ym='${m}';expEdit('${esc(r.id)}')">${m}</button>`).join('')}</div>
+  <div class="small"><b>${ym}</b> · ${tt('上班','worked')} <b>${md.length}</b> ${tt('天','days')} · ${tt('加班','overtime')} <b>${md.filter(ot).length}</b> ${tt('天','days')}</div>
+  <table class="t"><thead><tr><th>${tt('日期','Date')}</th><th>${tt('上班','In')}</th><th>${tt('下班','Out')}</th><th></th></tr></thead><tbody>${md.slice().reverse().map(d=>`<tr><td>${d} ${wk(d)}</td><td>07:15–07:25</td><td>${ot(d)?'18:30–18:38':'16:30–16:45'}</td><td>${ot(d)?'⏱ '+tt('加班','OT'):''}</td></tr>`).join('')}</tbody></table>`}
 function expConAdd(){const d=document.getElementById('xf_cons');if(d)d.insertAdjacentHTML('beforeend',expConRow({},0))}
 let EXP_PH=undefined;
 function expPhotoUp(inp){const f=inp.files&&inp.files[0];if(!f)return;const img=new Image(),u=URL.createObjectURL(f);img.onload=()=>{let s=320,q=.8,out='';for(let k=0;k<8;k++){const c=document.createElement('canvas'),sc=Math.min(1,s/Math.max(img.width,img.height));c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',q);if(out.length<40000)break;s=Math.round(s*.85);q=Math.max(.5,q-.05)}
