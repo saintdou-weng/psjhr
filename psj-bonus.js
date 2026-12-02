@@ -54,7 +54,7 @@
   /* ── 生產平台（效率、員工、出勤）── */
   let PP = null;
   function loadP() { if (window.VRTPeople) return Promise.resolve(window.VRTPeople); if (PP) return PP; const ld = s => new Promise((res, rej) => { const x = document.createElement('script'); x.src = s; x.onload = res; x.onerror = () => rej(new Error(s)); document.head.appendChild(x); });
-    PP = (async () => { if (!window.VRT_DEPLOY_CONFIG) { try { await ld('../vrt-prod/vrt-deploy-config.js?v=4.25.0'); } catch (e) {} } await ld('../vrt-prod/vrt-people-v1.js?v=2.1.2'); return window.VRTPeople; })(); return PP; }
+    PP = (async () => { if (!window.VRT_DEPLOY_CONFIG) { try { await ld('../vrt-prod/vrt-deploy-config.js?v=4.25.0'); } catch (e) {} } await ld('../vrt-prod/vrt-people-v1.js?v=2.1.3'); return window.VRTPeople; })(); return PP; }
   const inLines = (l, s) => String(s || '').toUpperCase().split(/[\s,，、;]+/).filter(Boolean).map(x => { const m = x.match(/(\d{1,2})/); return m ? 'L' + (+m[1]) : x; }).includes(l);
   function unitOf(p, P, map) { const C = cfg().units, d = P.deptOf(p, map), s = [p.grp, p.pos, p.dept].join(' '), has = k => C.some(u => u.k === k);
     if (d === 'sew') { const l = P.lineOf(p); const u = C.find(u => u.src === 'sew' && u.lines && l && inLines(l, u.lines)) || C.find(u => u.k !== 'napkin' && u.src !== 'none' && u.lines && l && inLines(l, u.lines)) || C.find(u => u.k === 'napkin' && l && inLines(l, u.lines)); return u ? u.k : 'garment'; }
