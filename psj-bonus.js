@@ -12,11 +12,11 @@
   const K = 'bonus';
   Object.assign(T, {
     bonus: ['生產獎金試算', 'Production bonus', 'ប្រាក់រង្វាន់ផលិតកម្ម'],
-    sub_bonus: ['依《生產獎金辦法》逐人試算：車縫各線、裁剪、品管、機修看效率，包裝、整燙、倉庫、樣品、成品先手填達成率；%、金額、倍數、請假扣減都可改；摘要、HRA-PAY 核可狀態、實發比對、歷史。', 'Per-person bonus simulation by the production bonus policy; editable rules; summary, HRA-PAY approval status, actual vs simulated, history.']
+    sub_bonus: ['依《生產獎金辦法》逐人試算：車縫各線、裁剪、品管、機修看效率，包裝、整燙跟車縫走，倉庫、樣品、成品先手填達成率；%、金額、倍數、請假扣減都可改；摘要、HRA-PAY 核可狀態、實發比對、歷史。', 'Per-person bonus simulation by the production bonus policy; editable rules; summary, HRA-PAY approval status, actual vs simulated, history.']
   });
   const L = (z, e) => tt(z, e);
   const DEF = () => ({
-    v: 1, at: '',
+    v: 2, at: '',
     units: [
       { k: 'garment', zh: '成衣組（車縫）', src: 'sew', lines: '', T: 45, A: 15, S: 5, D: 5, T2: '', A2: '', ded: 'sew', note: '2020.06 辦法：45% 起 $15，每多 5% 加 $5' },
       { k: 'apron', zh: '圍裙組', src: 'sew', lines: 'L9,L10', T: 65, A: 15, S: 5, D: 5, T2: '', A2: '', ded: 'sew', note: '65% 起 $15，每多 5% 加 $5' },
@@ -24,8 +24,8 @@
       { k: 'cut', zh: '裁剪', src: 'cut', lines: '', T: 55, A: 15, S: 5, D: 5, T2: 65, A2: 30, ded: 'cut', note: '55% 起 $15；65% 起 $30，之後每 5% 加 $5。2022.09 起：只除「有布可裁」的天數' },
       { k: 'qc', zh: '品管', src: 'lines', lines: '', T: 45, A: 15, S: 5, D: 5, T2: '', A2: '', ded: 'sew', note: '依負責組車縫效率（以前有發 QC 獎金）' },
       { k: 'mech', zh: '機修', src: 'lines', lines: '', T: 45, A: 15, S: 5, D: 5, T2: '', A2: '', ded: 'sew', note: '辦法：機修領負責區平均' },
-      { k: 'pack', zh: '包裝', src: 'manual', lines: '', T: '', A: '', S: '', D: '', T2: '', A2: '', ded: 'sew', note: '算法待定：先手填當月達成率' },
-      { k: 'iron', zh: '整燙', src: 'manual', lines: '', T: '', A: '', S: '', D: '', T2: '', A2: '', ded: 'sew', note: '算法待定' },
+      { k: 'pack', zh: '包裝', src: 'lines', lines: '', T: 45, A: 15, S: 5, D: 5, T2: '', A2: '', ded: 'sew', note: '效率跟車縫走（負責組，沒有就全廠車縫平均）；以前有發包裝組獎金' },
+      { k: 'iron', zh: '整燙', src: 'lines', lines: '', T: 45, A: 15, S: 5, D: 5, T2: '', A2: '', ded: 'sew', note: '效率跟車縫走（負責組，沒有就全廠車縫平均）' },
       { k: 'wh', zh: '倉庫', src: 'manual', lines: '', T: '', A: '', S: '', D: '', T2: '', A2: '', ded: 'sew', note: '算法待定（搬櫃數等資料）' },
       { k: 'sample', zh: '樣品', src: 'manual', lines: '', T: '', A: '', S: '', D: '', T2: '', A2: '', ded: 'sew', note: '算法待定（以前有發樣品組獎金）' },
       { k: 'fg', zh: '成品', src: 'manual', lines: '', T: '', A: '', S: '', D: '', T2: '', A2: '', ded: 'sew', note: '算法待定' }
@@ -37,7 +37,9 @@
   const RL = { member: ['組員', 'Member'], asst: ['助理', 'Assistant'], lead: ['組長', 'Leader'], sup: ['大組長／主管', 'Supervisor'] };
   const SRC = { sew: ['車縫線效率', 'Line efficiency'], cut: ['裁剪日報', 'Cutting report'], lines: ['負責組平均', 'Lines served'], manual: ['手填達成率', 'Manual %'], none: ['不發', 'None'] };
   const BS = window.BONUS_ST = { ym: '', tab: 'sim', run: null, busy: '', f: { u: '', r: '', hit: '', q: '' }, appr: null, apprAt: 0, sewY: null, edit: null };
-  const B = () => { DB.bonus = DB.bonus || {}; if (!DB.bonus.cfg) DB.bonus.cfg = DEF(); DB.bonus.runs = DB.bonus.runs || {}; DB.bonus.act = DB.bonus.act || {}; DB.bonus.man = DB.bonus.man || {}; return DB.bonus; };
+  /* v2（12/02 晚 Paul：包裝、整燙效率跟車縫走）：舊設定裡還是預設「手填」的包裝、整燙改成跟車縫 */
+  function migrate(c) { if (!c || (c.v || 1) >= 2) return false; const d = DEF(); ['pack', 'iron'].forEach(k => { const u = c.units.find(x => x.k === k), du = d.units.find(x => x.k === k); if (u && u.src === 'manual' && (u.T === '' || u.T == null)) Object.assign(u, du); }); c.v = 2; return true; }
+  const B = () => { DB.bonus = DB.bonus || {}; if (!DB.bonus.cfg) DB.bonus.cfg = DEF(); if (migrate(DB.bonus.cfg) && DB.bonus.cfg.at) setTimeout(() => touch('cfg'), 0); DB.bonus.runs = DB.bonus.runs || {}; DB.bonus.act = DB.bonus.act || {}; DB.bonus.man = DB.bonus.man || {}; return DB.bonus; };
   const cfg = () => B().cfg;
   const n = v => (v === '' || v == null || !isFinite(+v)) ? null : +v;
   const $m = v => v == null || !isFinite(v) ? '—' : '$' + fmt(v, v % 1 ? 2 : 0);
@@ -52,7 +54,7 @@
   /* ── 生產平台（效率、員工、出勤）── */
   let PP = null;
   function loadP() { if (window.VRTPeople) return Promise.resolve(window.VRTPeople); if (PP) return PP; const ld = s => new Promise((res, rej) => { const x = document.createElement('script'); x.src = s; x.onload = res; x.onerror = () => rej(new Error(s)); document.head.appendChild(x); });
-    PP = (async () => { if (!window.VRT_DEPLOY_CONFIG) { try { await ld('../vrt-prod/vrt-deploy-config.js?v=4.25.0'); } catch (e) {} } await ld('../vrt-prod/vrt-people-v1.js?v=2.0.6'); return window.VRTPeople; })(); return PP; }
+    PP = (async () => { if (!window.VRT_DEPLOY_CONFIG) { try { await ld('../vrt-prod/vrt-deploy-config.js?v=4.25.0'); } catch (e) {} } await ld('../vrt-prod/vrt-people-v1.js?v=2.1.0'); return window.VRTPeople; })(); return PP; }
   const inLines = (l, s) => String(s || '').toUpperCase().split(/[\s,，、;]+/).filter(Boolean).map(x => { const m = x.match(/(\d{1,2})/); return m ? 'L' + (+m[1]) : x; }).includes(l);
   function unitOf(p, P, map) { const C = cfg().units, d = P.deptOf(p, map), s = [p.grp, p.pos, p.dept].join(' '), has = k => C.some(u => u.k === k);
     if (d === 'sew') { const l = P.lineOf(p); const u = C.find(u => u.src === 'sew' && u.lines && l && inLines(l, u.lines)) || C.find(u => u.k !== 'napkin' && u.src !== 'none' && u.lines && l && inLines(l, u.lines)) || C.find(u => u.k === 'napkin' && l && inLines(l, u.lines)); return u ? u.k : 'garment'; }
