@@ -98,9 +98,9 @@
   function loadHP() { if (HPL) return HPL; HPL = (async () => { const C = B()._hp || (B()._hp = { h: {}, r: {} }); try { const m = await fetch(HP_URL + '?action=smartManifest&tool=hrpay_ot_bonus').then(r => r.json()); const hs = (m.data || m).hashes || {}; let ch = 0;
       Object.keys(C.h).forEach(k => { if (!(k in hs)) { delete C.h[k]; delete C.r[k]; ch++; } });
       const todo = Object.keys(hs).filter(k => /^m:\d{4}-\d{2}/.test(k) && C.h[k] !== hs[k]); let i = 0;
-      await Promise.all(Array.from({ length: 8 }, async () => { while (i < todo.length) { const k = todo[i++]; try { const j = await fetch(HP_URL + '?action=smartBucket&tool=hrpay_ot_bonus&bucket=' + encodeURIComponent(k)).then(r => r.json()); const recs = ((j.data || j).records || []).map(x => x.row || x).filter(r => r && r.type === 'bonus' && !r._deleted && r.deleted !== true).map(r => ({ year: r.year, month: r.month, dept: r.dept, ppl: r.ppl, expense: r.expense, src: r.src, _bk: k.slice(2, 9) })); C.r[k] = recs; C.h[k] = hs[k]; ch++; } catch (_) {} } }));
-      if (ch) persist(); } catch (_) {} HPB = Object.values(C.r).flat(); if (CUR === K) rerender(); return HPB; })(); return HPL; }
-  const hpBonus = () => { if (!HPB) { const C = (DB.bonus || {})._hp; if (C) HPB = Object.values(C.r || {}).flat(); loadHP(); } return HPB || []; };
+      await Promise.all(Array.from({ length: 8 }, async () => { while (i < todo.length) { const k = todo[i++]; try { const j = await fetch(HP_URL + '?action=smartBucket&tool=hrpay_ot_bonus&bucket=' + encodeURIComponent(k)).then(r => r.json()); const recs = ((j.data || j).records || []).map(x => x.row || x).filter(r => r && r.type === 'bonus' && !r._deleted && r.deleted !== true).map(r => ({ year: r.year, month: r.month, dept: r.dept, ppl: r.ppl, expense: r.expense, src: r.src, _bk: k.slice(2, 9) })); C.r[k] = recs; C.h[k] = hs[k]; ch++; if (ch % 10 === 0 && CUR === K && BS.tab === 'hist') rerender(); } catch (_) {} } }));
+      if (ch) persist(); } catch (_) {} HPB = true; if (CUR === K) rerender(); return HPB; })(); return HPL; }
+  const hpBonus = () => { loadHP(); const C = (DB.bonus || {})._hp; return C ? Object.values(C.r || {}).flat() : []; };
   const hpYm = o => (o.year && o.month) ? o.year + '-' + String(o.month).padStart(2, '0') : String(o._bk || '');
 
   /* ── 畫面 ── */
