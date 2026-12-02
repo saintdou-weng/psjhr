@@ -3141,7 +3141,7 @@ function resolveC(i,pick){const x=(DB.conflicts||[])[i];if(!x)return;const e=(ED
  DB.conflicts.splice(i,1);applyEdits(x.ds);persist();if((DB.conflicts||[]).length)openConflicts();else{closeDrawer();rerender()}}
 
 /* ---------- cloud: edits + config travel as two small batches (sheet EDITS / CONFIG) ---------- */
-function sysRows(name){if(name==='expat')return Object.values(DB.expat||{}).filter(r=>r&&r.id).map(r=>({ds:'expat',rk:r.id,at:r.at||'',data:JSON.stringify(r)}));if(name==='edits'){const out=[];const E=EDITS();for(const ds of Object.keys(E))for(const [rk,e] of Object.entries(E[ds]))out.push({ds,rk,at:e.at||'',data:JSON.stringify(e)});(DB.edq||[]).forEach(q=>out.push({ds:q.ds,rk:q.rk,at:q.at,data:JSON.stringify({revert:1})}));Object.values(DB.expat||{}).filter(r=>r&&r.id).forEach(r=>out.push({ds:'__expat',rk:r.id,at:r.at||'',data:JSON.stringify(r)}));return out}
+function sysRows(name){if(name==='expat')return Object.values(DB.expat||{}).filter(r=>r&&r.id).map(r=>({ds:'expat',rk:r.id,at:r.at||'',data:JSON.stringify(r)}));if(name==='edits'){const out=[];const E=EDITS();for(const ds of Object.keys(E))for(const [rk,e] of Object.entries(E[ds]))out.push({ds,rk,at:e.at||'',data:JSON.stringify(e)});(DB.edq||[]).forEach(q=>out.push({ds:q.ds,rk:q.rk,at:q.at,data:JSON.stringify({revert:1})}));Object.values(DB.expat||{}).filter(r=>r&&r.id).forEach(r=>out.push({ds:'__expat',rk:r.id,at:r.at||'',data:JSON.stringify(r)}));/* 2026-12-02 生產獎金試算（規則、每月試算、實發匯入）跟著網頁編輯上雲端 */try{if(window.bonusRows)window.bonusRows().forEach(r=>out.push(r))}catch(e){}return out}
  return [{ds:'config',rk:'all',at:(DB.sys&&DB.sys.config&&DB.sys.config.at)||nowStamp(),data:JSON.stringify(C())}]}
 async function pushSys(name){const rows=sysRows(name);const cols=['ds','rk','at','data'],types=['s','s','s','s'];const n=Math.max(1,Math.ceil(rows.length/2500));let ver=null;
  for(let i=0;i<n;i++){const chunk=rows.slice(i*2500,(i+1)*2500).map(r=>cols.map(c=>r[c]));const meta=i===n-1?{rep:name,fn:'PSJHR',file:'psjhr-web',label:name==='edits'?'網頁編輯':name==='expat'?'外籍幹部':'設定',range:['',''],asof:'',year:'',totals:{n:rows.length},checks:[],at:nowStamp(),user:'paul.weng'}:null;
@@ -3152,7 +3152,7 @@ async function pullSys(m){const name=m.rep;let rows=[],off=0,total=+m.rows||0;
  const cols=PJ(m.cols)||['ds','rk','at','data'];const objs=rows.map(a=>{const o={};cols.forEach((c,k)=>o[c]=a[k]);return o});
  if(name==='expat'){const X=DB.expat||(DB.expat={});for(const o of objs){let e;try{e=JSON.parse(o.data)}catch(x){continue}if(!e||!e.id)continue;const mine=X[e.id];if(!mine||String(mine.at||'')<String(e.at||''))X[e.id]=e}}
  else if(name==='config'){const r=objs.find(o=>o.ds==='config');if(r){const mine=DB.sys&&DB.sys.config;if(!(mine&&mine.dirty&&mine.at>r.at)){try{DB.config=JSON.parse(r.data)}catch(e){}}}}
- else{const E=EDITS();for(const o of objs){let e;try{e=JSON.parse(o.data)}catch(x){continue}if(o.ds==='__expat'){const X=DB.expat||(DB.expat={});if(e&&e.id&&(!X[e.id]||String(X[e.id].at||'')<String(e.at||'')))X[e.id]=e;continue}const ed=E[o.ds]||(E[o.ds]={});const mine=ed[o.rk];
+ else{const E=EDITS();for(const o of objs){let e;try{e=JSON.parse(o.data)}catch(x){continue}if(o.ds==='__expat'){const X=DB.expat||(DB.expat={});if(e&&e.id&&(!X[e.id]||String(X[e.id].at||'')<String(e.at||'')))X[e.id]=e;continue}if(o.ds==='__bonus'){try{if(window.bonusPull)window.bonusPull(o);else{(DB._bonusQ=DB._bonusQ||[]).push(o)}}catch(x){}continue}const ed=E[o.ds]||(E[o.ds]={});const mine=ed[o.rk];
    if(e.revert){if(mine&&(mine.at||'')<=o.at){const cur=edSource(o.ds,o.rk);if(cur&&mine.base)Object.assign(cur,mine.base);delete ed[o.rk]}continue}
    if(!mine||(mine.at||'')<(e.at||''))ed[o.rk]=e}
   ED_DS.forEach(ds=>applyEdits(ds))}
@@ -4246,6 +4246,7 @@ window.addEventListener('hashchange',()=>{const m=location.hash.match(/^#salstru
   ['basepay','💵','g_pay',['basepay']],
   ['salstruct','📐','g_pay',['salstruct','x-pay-salary']],
   ['payroll','💰','g_pay',['payroll','x-pay-payroll']],
+  ['bonus','🏆','g_pay',['bonus']],
   ['recon','🧮','g_pay',['recon']],
   ['x-adm-labor','📊','g_pay',['x-adm-labor']],
   ['meal','🍚','g_pay',['meal','x-pay-meal']],
@@ -4861,7 +4862,8 @@ async function init(){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cloudReady()&&(!CLOUD.last||Date.now()-new Date(CLOUD.last.replace(' ','T'))>3*60e3))cloudSync(false)});
 }
 init();
-</script><!-- VRT swipe-tabs：左右滑動（手指／滑鼠拖曳）切換分頁，只聽手勢、不改資料 -->
+</script>
+<script src="psj-bonus.js?v=1.0"></script><!-- VRT swipe-tabs：左右滑動（手指／滑鼠拖曳）切換分頁，只聽手勢、不改資料 -->
 <script src="https://saintdou-weng.github.io/ac-admin/shared/swipe-tabs.js" defer></script>
 <script src="https://saintdou-weng.github.io/ac-hra-portal/shared/exit-interview.js?v=2" defer></script>
 <!-- 2026-11-22 介面動效（外掛；拿掉這一行就恢復原樣）：懸停回饋／聚光燈／3D 傾斜／導覽列毛玻璃／回到頂部 -->
