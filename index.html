@@ -4777,7 +4777,7 @@ const expConRow=(c,i)=>`<div class="xf-con" style="margin:4px 0;display:flex;gap
 /* 2026-12-02 Paul：外籍不打卡，考勤跟著工廠作息：上班 07:15–07:25、下班 16:30–16:45；工廠有加班的日子下班 18:30–18:38。
    工廠上班日／加班日從 PSJHR 打卡彙總（attsum）判斷：當天有打卡的人數 ≥ 50 才算上班日，平均實際工時 ≥ 9 小時算加班日。不是個人打卡紀錄。 */
 const EXPA={ym:''};
-function expFacDays(){const D={};Object.values(DB.attsum||{}).forEach(S=>Object.entries((S&&S.days)||{}).forEach(([d,a])=>{const k=String(d).slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;const o=D[k]||(D[k]={p:0,h:0});o.p+=+a[1]||0;o.h+=+a[2]||0}));return D}
+function expFacDays(){const D={};Object.entries(DB.attsum||{}).forEach(([key,S])=>{const ym=(String(key).match(/(\d{4}-\d{2})/)||[])[1];Object.entries((S&&S.days)||{}).forEach(([d,a])=>{let k=String(d).slice(0,10);if(/^\d{1,2}$/.test(k)&&ym)k=ym+'-'+k.padStart(2,'0');if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;const p=+a[1]||0;/* 同一天在兩個批次（重疊匯入）取人數多的那份，不重複加 */if(!D[k]||p>D[k].p)D[k]={p,h:+a[2]||0}})});return D}
 function expAttHTML(r){const D=expFacDays(),from=expD10(r.joinDate)||'2019-01-01',to=expD10(r.leaveDate)||'9999';const days=Object.keys(D).filter(d=>D[d].p>=50&&d>=from&&d<=to).sort();if(!days.length)return '';
  const yms=[...new Set(days.map(d=>d.slice(0,7)))].sort().reverse();const ym=yms.includes(EXPA.ym)?EXPA.ym:yms[0];const md=days.filter(d=>d.slice(0,7)===ym);const ot=d=>D[d].p&&D[d].h/D[d].p>=9;
  const wk=d=>[tt('日','Sun'),tt('一','Mon'),tt('二','Tue'),tt('三','Wed'),tt('四','Thu'),tt('五','Fri'),tt('六','Sat')][new Date(d+'T12:00:00').getDay()];
