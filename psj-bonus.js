@@ -69,6 +69,8 @@
     const lineE = l => avgM(H.sew.get(l), a, b), facE = avgM(H.fac, a, b), cutE = avgM(H.cut, a, b);
     const workDays = [...new Set([...H.fac.keys(), ...H.cut.keys()])].filter(d => d >= a && d <= b);
     const man = (B().man[ym] || {}).v || {};
+    /* 出勤檔（PSJHR 打卡）有涵蓋到的工作天才算缺勤；沒涵蓋的天不算 */
+    const FS = (HR.files || []).filter(f => f.r && f.r[0]); const CD = workDays.filter(d => FS.some(f => f.r[0] <= d && d <= (f.r[1] || f.r[0]))); const covD = () => CD;
     const ppl = (HR.people || []).filter(p => !P.activeOn || P.activeOn(p, b) || P.activeOn(p, a)); const rows = []; let i = 0;
     for (const p of ppl) {
       const uk = unitOf(p, P, map); if (!uk || !U[uk]) continue; const u = U[uk]; const role = P.roleOf(p); const ln = P.lineOf(p);
@@ -79,12 +81,12 @@
       else if (u.src === 'manual') { e = n(man[uk]); src = L('手填', 'manual'); }
       let abs = null, cov = false;
       if (++i % 15 === 0) { BS.busy = L('計算中 ', 'Computing ') + i + '/' + ppl.length; const el = document.getElementById('bsBusy'); if (el) el.textContent = BS.busy; await new Promise(r => setTimeout(r, 0)); }
-      try { const at = await P.attRange(p.id, a, b); const fs = (HR.files || []); cov = workDays.length && fs.some(f => f.r && f.r[0] <= a && (f.r[1] || f.r[0]) >= b); if (cov) { const pres = new Set(at.filter(([d, o]) => o && (o.tin || o.tout || o.hrs > 0)).map(x => x[0])); abs = workDays.filter(d => !pres.has(d)).length; } } catch (_) {}
+      try { const at = await P.attRange(p.id, a, b); const cd = covD(); if (cd.length) { const pres = new Set(at.filter(([d, o]) => o && (o.tin || o.tout || o.hrs > 0)).map(x => x[0])); abs = cd.filter(d => !pres.has(d)).length; } } catch (_) {}
       const base = u.src === 'none' ? 0 : ladder(u, e); const mult = n(C.roles[role]) || 1;
       let f = 1; if (abs != null) { if (u.ded === 'cut') f = abs >= (n(C.ded.cutDays) || 3) ? 0 : 1; else f = dedSew(abs * (n(C.hrs) || 8)); }
       rows.push({ id: String(p.id), u: uk, g: p.grp || '', r: role, s: src, e: e == null ? null : Math.round(e * 10) / 10, b: base, m: mult, d: abs, f, a: Math.round(base * mult * f * 100) / 100 });
     }
-    BS.run = { ym, at: nowStamp(), rows, wd: workDays.length, fac: facE, cut: cutE, saved: false }; BS.busy = ''; rerender();
+    BS.run = { ym, at: nowStamp(), rows, wd: workDays.length, cov: CD.length, fac: facE, cut: cutE, saved: false }; BS.busy = ''; rerender();
   }
   const nameOf = id => { try { const e = typeof emp === 'function' ? emp(id) : null; return e ? (e.name || e.name_en || '') : ''; } catch (_) { return ''; } };
   /* ── HRA-PAY：核可狀態＋各組實發（2020 起） ── */
@@ -119,7 +121,7 @@
     /* 摘要卡（同 HRA-PAY 摘要：期間、人數、金額、各單位、比上月、核可） */
     h += `<div class="panel" style="border-left:4px solid var(--accent,#c9a227);margin-bottom:10px"><b>📋 ${L('摘要', 'Summary')} · ${esc(BS.ym)} ${L('生產獎金', 'production bonus')}</b> ${R.saved ? `<span class="st ok">💾 ${L('已存', 'saved')} ${esc(R.at || '')}</span>` : `<span class="st warn">${L('未存', 'not saved')}</span>`}
       <div class="small" style="line-height:1.9;margin-top:4px">👥 ${L('列入試算', 'Included')} <b>${fmt(rows.length)}</b> ${L('人', '')}・🎯 ${L('有獎金', 'Earning')} <b>${fmt(hit)}</b> ${L('人', '')}・💵 ${L('試算總額', 'Total')} <b>${$m(tot)}</b>${prT != null ? `・${L('比上月', 'vs last month')} ${tot >= prT ? '▲' : '▼'}${$m(Math.abs(tot - prT))}` : ''}<br>
-      🏭 ${L('工作天', 'Working days')} ${R.wd}・🧵 ${L('全廠車縫均', 'Factory sewing avg')} ${pc(R.fac)}・✂️ ${L('裁剪均', 'Cutting avg')} ${pc(R.cut)}<br>
+      🏭 ${L('工作天', 'Working days')} ${R.wd}${R.cov != null && R.cov < R.wd ? `（${L('有打卡資料', 'with attendance')} ${R.cov}）` : ''}・🧵 ${L('全廠車縫均', 'Factory sewing avg')} ${pc(R.fac)}・✂️ ${L('裁剪均', 'Cutting avg')} ${pc(R.cut)}<br>
       💼 HRA-PAY：${hp.length ? `${L('實發', 'actual')} <b>${$m(hpT)}</b>（${fmt(hpN)} ${L('人', 'ppl')}）・${L('差額', 'diff')} ${$m(tot - hpT)}` : L('這個月還沒匯入實發', 'no actual imported yet')}・<span class="st ${ap[0]}">${esc(ap[1])}</span></div></div>`;
     const US = unitSum(rows);
     h += `<div class="kpis">${US.map(x => `<div class="kpi" style="cursor:pointer;${BS.f.u === x.u.k ? 'outline:2px solid var(--accent,#c9a227)' : ''}" onclick="bonusF('u','${BS.f.u === x.u.k ? '' : x.u.k}')"><div class="l">${esc(x.u.zh)}</div><div class="v num">${$m(x.amt)}</div><div class="d">${fmt(x.hit)}/${fmt(x.n)} ${L('人有獎金', 'earning')}</div></div>`).join('')}</div>`;
