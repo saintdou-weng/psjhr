@@ -79,14 +79,15 @@
       else if (u.src === 'cut') { e = cutE; src = L('裁剪日報', 'cutting'); }
       else if (u.src === 'lines') { const ls = (P.linesFor && P.linesFor(p.id, b)) || (ln ? [ln] : []); const v = ls.map(lineE).filter(x => x != null); e = v.length ? v.reduce((s, x) => s + x, 0) / v.length : facE; src = ls.length ? ls.join(',') : L('全廠', 'factory'); }
       else if (u.src === 'manual') { e = n(man[uk]); src = L('手填', 'manual'); }
-      let abs = null, cov = false;
-      if (++i % 15 === 0) { BS.busy = L('計算中 ', 'Computing ') + i + '/' + ppl.length; const el = document.getElementById('bsBusy'); if (el) el.textContent = BS.busy; await new Promise(r => setTimeout(r, 0)); }
-      try { const at = await P.attRange(p.id, a, b); const cd = covD(); if (cd.length) { const pres = new Set(at.filter(([d, o]) => o && (o.tin || o.tout || o.hrs > 0)).map(x => x[0])); abs = cd.filter(d => !pres.has(d)).length; } } catch (_) {}
+            if (++i % 15 === 0) { BS.busy = L('計算中 ', 'Computing ') + i + '/' + ppl.length; const el = document.getElementById('bsBusy'); if (el) el.textContent = BS.busy; await new Promise(r => setTimeout(r, 0)); }
+      let pres = null; try { if (CD.length) { const at = await P.attRange(p.id, a, b); pres = new Set(at.filter(([d, o]) => o && (o.tin || o.tout || o.hrs > 0)).map(x => x[0])); } } catch (_) {}
       const base = u.src === 'none' ? 0 : ladder(u, e); const mult = n(C.roles[role]) || 1;
-      let f = 1; if (abs != null) { if (u.ded === 'cut') f = abs >= (n(C.ded.cutDays) || 3) ? 0 : 1; else f = dedSew(abs * (n(C.hrs) || 8)); }
-      rows.push({ id: String(p.id), u: uk, g: p.grp || '', r: role, s: src, e: e == null ? null : Math.round(e * 10) / 10, b: base, m: mult, d: abs, f, a: Math.round(base * mult * f * 100) / 100 });
+      rows.push({ id: String(p.id), u: uk, g: p.grp || '', r: role, s: src, e: e == null ? null : Math.round(e * 10) / 10, b: base, m: mult, d: null, f: 1, a: 0, _p: pres });
     }
-    BS.run = { ym, at: nowStamp(), rows, wd: workDays.length, cov: CD.length, fac: facE, cut: cutE, saved: false }; BS.busy = ''; rerender();
+    /* 有日報但多數人沒打卡的日子（星期日加班、假日）不算工作天 */
+    const withP = rows.filter(x => x._p); const WD = CD.filter(d => withP.length && withP.filter(x => x._p.has(d)).length >= withP.length * 0.5);
+    rows.forEach(x => { if (x._p) { x.d = WD.filter(d => !x._p.has(d)).length; const u = U[x.u]; x.f = u.ded === 'cut' ? (x.d >= (n(C.ded.cutDays) || 3) ? 0 : 1) : dedSew(x.d * (n(C.hrs) || 8)); } x.a = Math.round(x.b * x.m * x.f * 100) / 100; delete x._p; });
+    BS.run = { ym, at: nowStamp(), rows, wd: workDays.length, cov: WD.length, fac: facE, cut: cutE, saved: false }; BS.busy = ''; rerender();
   }
   const nameOf = id => { try { const e = typeof emp === 'function' ? emp(id) : null; return e ? (e.name || e.name_en || '') : ''; } catch (_) { return ''; } };
   /* ── HRA-PAY：核可狀態＋各組實發（2020 起） ── */
