@@ -4727,6 +4727,19 @@ function expFromAdmin(manual){const E=expLS('vrt_employees')||{},Cn=expLS('vrt_c
   if(isNew){add++;expTouch(r)}else if(JSON.stringify(r)!==before){upd++;expTouch(r)}});
  if(manual)toast(Object.keys(E).length?tt(`Admin OS 合約：新增 ${add} 人、更新 ${upd} 人（不含薪資）`,`Admin OS contracts: ${add} added, ${upd} updated (no salary)`):tt('這台瀏覽器沒有 Admin OS 外籍合約資料','No Admin OS contract data in this browser'));
  return add+upd}
+/* 2026-12-02 Paul：以前在 PSJHR 外籍看得到自己的資料，現在空了——外籍名單改成也從 HRA Portal「證書／簽證」的外籍人員自動帶入（姓名、暱稱、護照、國籍；不取薪資），每台有 HRA 資料的瀏覽器開這頁就會補上並上雲 */
+async function expFromVisa(manual){let P=[];
+ try{const db=await new Promise((res,rej)=>{const q=indexedDB.open('ac_hra_certificate_visa_v1');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});
+  if(db.objectStoreNames.contains('snapshots')){const st=await new Promise(res=>{const g=db.transaction('snapshots').objectStore('snapshots').get('main');g.onsuccess=()=>res(g.result);g.onerror=()=>res(null)});if(st&&Array.isArray(st.people))P=st.people.slice()}db.close()}catch(e){}
+ try{xrAll('visa').filter(visaOn).forEach(o=>P.push(o))}catch(e){}
+ let add=0,upd=0;
+ P.filter(p=>p&&(p.nameEn||p.nickname)&&(!p.status||p.status==='active')&&String(p.notInLatest)!=='true'&&!p.supersededBy).forEach(p=>{
+  let r=expLive().find(x=>(p.passport&&x.passport&&expNN(x.passport)===expNN(p.passport))||expSame(x.name,p.nameEn)||expSame(x.nick,p.nickname)||expSame(x.name,p.nickname));
+  const isNew=!r;if(isNew){r={id:'X'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:p.nameEn||p.nickname};EXPD()[r.id]=r}
+  const before=JSON.stringify(r);if(!r.nick&&p.nickname)r.nick=p.nickname;if(!r.passport&&p.passport)r.passport=p.passport;if(!r.nationality&&p.nationality)r.nationality=p.nationality;if(!r.dept&&p.department&&!/未指定|unassigned/i.test(p.department))r.dept=p.department;
+  if(isNew){add++;expTouch(r)}else if(JSON.stringify(r)!==before){upd++;expTouch(r)}});
+ if(manual)toast(tt(`HRA 簽證名單：新增 ${add} 人、更新 ${upd} 人`,`HRA visa list: ${add} added, ${upd} updated`));
+ if(add+upd&&typeof rerender==='function')rerender();return add+upd}
 function expVisa(r){try{return xrAll('visa').filter(visaOn).find(o=>(r.passport&&o.passport&&expNN(o.passport)===expNN(r.passport))||expSame(o.nameEn,r.name)||expSame(o.nickname,r.name)||expSame(o.nameEn,r.nick))||null}catch(e){return null}}
 function expRoom(r){const d=expLS('vrt_dorm_hub_v2');const H=(d&&Array.isArray(d.roomHist)?d.roomHist:[]).filter(h=>h&&!h._deleted&&h.kind==='expat'&&(expSame(h.name,r.name)||expSame(h.name,r.nick)||expSame(h.name,r.nameZh)));
  const cur=H.filter(h=>!h.to||(h.to!=='?'&&h.to>=ymd(TODAY))).sort((a,b)=>String(b.from).localeCompare(String(a.from)))[0];return {room:cur?cur.room:(r.room||''),from:cur?cur.from:'',hist:H.sort((a,b)=>String(b.from||'').localeCompare(String(a.from||'')))}}
@@ -4736,11 +4749,11 @@ const expCur=r=>{const cs=(r.contracts||[]).slice().sort((a,b)=>String(a.start).
 const expLeft=r=>!!(r.leaveDate&&r.leaveDate<ymd(TODAY));
 function expPhoto(r,sz){return r.photo?`<img src="${esc(r.photo)}" alt="" style="width:${sz}px;height:${sz}px;object-fit:cover;border-radius:50%;cursor:zoom-in" onclick="event.stopPropagation();expZoom('${esc(r.id)}')">`:`<div style="width:${sz}px;height:${sz}px;border-radius:50%;background:var(--line);display:flex;align-items:center;justify-content:center;font-size:${sz/2.4}px">👤</div>`}
 function expZoom(id){const r=EXPD()[id];if(!r||!r.photo)return;const m=document.createElement('div');m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:9999;display:flex;align-items:center;justify-content:center;cursor:zoom-out';m.innerHTML=`<img src="${esc(r.photo)}" style="max-width:92vw;max-height:88vh;border-radius:12px">`;m.onclick=()=>m.remove();document.body.appendChild(m)}
-function renderExpat(){if(!EXPS._auto){EXPS._auto=1;try{expFromAdmin(false)}catch(e){}try{xrEnsure()}catch(e){}}
+function renderExpat(){if(!EXPS._auto){EXPS._auto=1;try{expFromAdmin(false)}catch(e){}try{expFromVisa(false)}catch(e){}try{xrEnsure()}catch(e){}}
  const all=expLive().map(expEff),act=all.filter(r=>!expLeft(r)),q=expNN(EXPS.q);
  const list=(EXPS.left?all:act).filter(r=>!q||expNN([r.name,r.nameZh,r.nick,r.position,r.passport,expRoom(r).room].join(' ')).indexOf(q)>=0).sort((a,b)=>expLeft(a)-expLeft(b)||String(a.name).localeCompare(String(b.name)));
  const due=act.filter(r=>{const lim=ymd(addD(TODAY,60));const c=expCur(r);return [r.passportExp,r.visaExp,r.wpExp,c&&c.end].some(d=>d&&d<=lim)}).length;
- let h=pageHead('expat',`<button class="btn" onclick="expFromAdmin(true);rerender()">📥 ${tt('從 Admin OS 合約帶入','Pull from Admin OS contracts','ទាញពី Admin OS')}</button><button class="btn pri" onclick="expEdit()">➕ ${tt('新增外籍幹部','Add expat','បន្ថែម')}</button>`);
+ let h=pageHead('expat',`<button class="btn" onclick="expFromAdmin(true);rerender()">📥 ${tt('從 Admin OS 合約帶入','Pull from Admin OS contracts','ទាញពី Admin OS')}</button><button class="btn" onclick="expFromVisa(true)">📥 ${tt('從 HRA 簽證名單帶入','Pull from HRA visa list','ទាញពី HRA')}</button><button class="btn pri" onclick="expEdit()">➕ ${tt('新增外籍幹部','Add expat','បន្ថែម')}</button>`);
  h+=`<div class="kpis">${kpi(tt('在職外籍','Active expats','បុគ្គលិកបរទេស'),fmt(act.length))}${kpi(tt('60 天內到期（合約／證件）','Due within 60 days','ផុតកំណត់ក្នុង 60 ថ្ងៃ'),fmt(due),'','',due?'warn':'')}${kpi(tt('已離職（留存）','Left (kept)','បានឈប់'),fmt(all.length-act.length))}</div>`;
  h+=`<div class="note small" style="margin:10px 0">🔒 ${tt('這裡不放薪資。合約、證件、年假、照片會同步雲端給 HR 看；薪資與完整檔案只在 Admin OS「外籍相關 → 完整檔案」。','No salary here. Contracts, documents, leave and photos sync to the cloud for HR; salary and the full file are only in Admin OS → Expat → Full file.','គ្មានប្រាក់ខែនៅទីនេះ')} <a href="#x-hra-cert">🛂 ${tt('簽證／工作證','Visa / work permit','ទិដ្ឋាការ')}</a></div>`;
  h+=`<div class="panel"><div class="toolbar"><input class="inp grow" placeholder="${esc(t('filter'))}" value="${esc(EXPS.q)}" oninput="EXPS.q=this.value;debounceRender('q_expat')" id="q_expat"><label class="small" style="display:flex;gap:5px;align-items:center;white-space:nowrap"><input type="checkbox" ${EXPS.left?'checked':''} onchange="EXPS.left=this.checked;rerender()">${tt('含已離職','Include left','រួមអ្នកឈប់')}</label></div>`;
