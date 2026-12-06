@@ -2598,8 +2598,7 @@ function profExport(no){if(typeof XLSX==='undefined'){toast(tt('Excel 元件還�
 function profPrint(no){const e=emp(no)||{};const css=[...document.querySelectorAll('style')].map(x=>x.outerHTML).join('');const head=$('#drawer .dh');
  const body=profCollect(no).map(([n,db])=>`<section class="pp"><h2>${esc(n)}</h2>${db.innerHTML}</section>`).join('');
  const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
- const d=f.contentDocument;d.open();d.write(`<!doctype html><html><head><meta charset="utf-8"><title>VRT HR ${esc(no)}</title>${css}<style>body{background:#fff!important;padding:16px}button,.pager,.ptools,.icon-btn{display:none!important}.pii{filter:none!important}.pp{break-inside:auto;margin-bottom:14px}.pp h2{font-size:16px;border-bottom:2px solid #0F766E;padding-bottom:4px;margin:16px 0 8px}.tbl-wrap{overflow:visible!important}.dh{display:flex;gap:12px;align-items:center}@page{size:A4;margin:12mm}</style></head><body>${head?head.outerHTML:''}<div class="small muted">VRT HR · ${esc(ymd(TODAY))}</div>${body}<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-liquid-nav.js?v=20261206.2" defer></script>
-</body></html>`);d.close();
+ const d=f.contentDocument;d.open();d.write(`<!doctype html><html><head><meta charset="utf-8"><title>VRT HR ${esc(no)}</title>${css}<style>body{background:#fff!important;padding:16px}button,.pager,.ptools,.icon-btn{display:none!important}.pii{filter:none!important}.pp{break-inside:auto;margin-bottom:14px}.pp h2{font-size:16px;border-bottom:2px solid #0F766E;padding-bottom:4px;margin:16px 0 8px}.tbl-wrap{overflow:visible!important}.dh{display:flex;gap:12px;align-items:center}@page{size:A4;margin:12mm}</style></head><body>${head?head.outerHTML:''}<div class="small muted">VRT HR · ${esc(ymd(TODAY))}</div>${body}</body></html>`);d.close();
  setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(x){}setTimeout(()=>f.remove(),60000)},600)}
 function profTab(k){PROF_TAB=k;if(PROF_NO){CONT_RESET=true;openEmp(PROF_NO,true)}}
 function profPg(k,d){PROF_PG[k]=Math.max(0,(PROF_PG[k]||0)+d);if(PROF_NO)openEmp(PROF_NO,true)}
@@ -5190,4 +5189,5 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',boot,{once:tru
 
 </script>
 <script defer src="https://saintdou-weng.github.io/PSJERP/cosmic-nav-v1.js?v=20261206.6"></script>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-liquid-nav.js?v=20261206.2" defer></script>
 </body></html>
