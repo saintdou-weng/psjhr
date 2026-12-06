@@ -2002,10 +2002,10 @@ function navStep(k,n){const st=S(k);const opts=periodOpts(k,st.pt);if(!opts.leng
  if(i<0){i=n>0?opts.findIndex(x=>x.v>cur):opts.length-1-[...opts].reverse().findIndex(x=>x.v<cur);if(i<0||i>=opts.length)return;st.anchor=opts[i].v;return navDone(k)}
  const j=Math.min(opts.length-1,Math.max(0,i+n));if(j!==i){st.anchor=opts[j].v;navDone(k)}}
 function navDone(k){S(k).page=0;saveNav(k);rerender()}
-function navPt(k,p){const st=S(k);if(!['C','ALL'].includes(p)){const os=periodOpts(k,p);const v=ymd(rangeFor(p,parseD(st.anchor)||TODAY).from);if(os.length&&!os.some(x=>x.v===v))st.anchor=latestActualDate(k)||os[os.length-1].v}if(p==='C'&&st.pt!=='C'&&st.pt!=='ALL'){const R=rangeOf(st);st.from=ymd(R.from);st.to=ymd(R.to>TODAY?TODAY:R.to)}st.pt=p;if(p==='ALL'&&st.view==='detail')st.view='summary';navDone(k)}
+function navPt(k,p){const st=S(k);if(!['C','ALL'].includes(p)){const a=latestHRAnchor(k,p);if(a)st.anchor=a}if(p==='C'&&st.pt!=='C'&&st.pt!=='ALL'){const R=rangeOf(st);st.from=ymd(R.from);st.to=ymd(R.to>TODAY?TODAY:R.to)}st.pt=p;if(p==='ALL'&&st.view==='detail')st.view='summary';navDone(k)}
 function navSet(k,v){if(!v)return;S(k).anchor=v;navDone(k)}
 function navShift(k,n){const st=S(k);if(st.pt==='C'){const R=rangeOf(st);const span=Math.round((R.to-R.from)/864e5)+1;st.from=ymd(addD(R.from,n*span));st.to=ymd(addD(R.to,n*span))}else st.anchor=ymd(shiftDate(st.pt,parseD(st.anchor)||TODAY,n));navDone(k)}
-function navToday(k){const st=S(k);st.anchor=ymd(TODAY);if(st.pt==='C'){st.from=ymd(new Date(TODAY.getFullYear(),TODAY.getMonth(),1));st.to=ymd(TODAY)}navDone(k)}
+function navToday(k){const st=S(k);st.anchor=latestHRAnchor(k,st.pt)||ymd(TODAY);if(st.pt==='C'){st.from=ymd(new Date(TODAY.getFullYear(),TODAY.getMonth(),1));st.to=ymd(TODAY)}navDone(k)}
 function navView(k,v){S(k).view=v;navDone(k)}
 function drill(k,pt,anchor,view){const st=S(k);st.pt=pt;st.anchor=anchor;st.view=view||'detail';navDone(k)}
 /* which months / years have data for a module (● marks, auto-jump) */
@@ -2023,10 +2023,11 @@ function periodKeys(k){return cached('pk|'+k,()=>{const set=new Set();const add=
  return set})}
 function latestKey(k){const cm=monthKey(TODAY),cy=String(TODAY.getFullYear());const ks=[...periodKeys(k)].filter(x=>x.length===7&&x<=cm).sort();const ys=[...periodKeys(k)].filter(x=>x.length===4&&x<=cy).sort();if(ks.length)return ks[ks.length-1];return ys.length?ys[ys.length-1]:null}
 function latestActualDate(k){const max=ymd(TODAY),dates=[];const add=v=>{const d=String(v||'').slice(0,10);if(/^\d{4}-\d{2}-\d{2}$/.test(d)&&d<=max)dates.push(d)};const ds=KEYSRC[k];if(ds==='att'){for(const f of DB.hrfiles||[]){if(f.rep!=='att')continue;const ym=f.range?.[0]?.slice(0,7),sum=DB.attsum[f.key];if(ym&&sum?.days)for(const [day,v] of Object.entries(sum.days)){if(Array.isArray(v)&&v.some(n=>Number(n)>0))add(ym+'-'+String(day).padStart(2,'0'))}}}else if(ds==='leave')(DB.leave||[]).forEach(r=>add(r.start_date));else if(ds==='attexc')(DB.attexc||[]).forEach(r=>add(r.date));else if(ds==='joinleave')(DB.joinleave||[]).forEach(r=>{add(r.join_date);add(r.leave_date)});else if(ds==='holiday')(DB.holiday||[]).forEach(r=>add(r.date));return dates.sort().pop()||null}
+function latestHRAnchor(k,pt){const a=latestActualDate(k);if(a)return a;const lk=latestKey(k);if(!lk||['D','W'].includes(pt))return null;return lk.length===7?lk+'-01':lk+'-01-01'}
 function initST(k){
  const saved=LS.get('nav_'+k,null);
  const st=Object.assign({pt:k==='annual'?'Y':k==='meal'?'H':'M',anchor:ymd(TODAY),view:'summary',from:ymd(new Date(TODAY.getFullYear(),TODAY.getMonth(),1)),to:ymd(TODAY),q:'',page:0,dept:'',status:'',type:''},saved||{});
- if(!saved||String(st.anchor)>ymd(TODAY)){const actual=latestActualDate(k);if(actual){st.anchor=actual;return st}const lk=latestKey(k);if(lk){if(lk.length===7){st.pt=k==='annual'?'Y':k==='meal'?'H':'M';st.anchor=lk+'-01'}else{st.pt='Y';st.anchor=lk+'-01-01'}}}
+ if(!['C','ALL'].includes(st.pt)){const a=latestHRAnchor(k,st.pt);if(a)st.anchor=a;}
  if(String(st.anchor)>ymd(TODAY))st.anchor=ymd(TODAY);return st}
 function noDataHint(k){
  const st=S(k); if(st.pt==='ALL'||st.pt==='C')return ''; const R=rangeOf(st); const ks=periodKeys(k); if(!ks.size)return '';
@@ -3625,7 +3626,7 @@ function rerender(){clearTimeout(window.__eis);window.__eis=setTimeout(()=>{try{
  $('#page').innerHTML=html; renderNav(); applyStatic(); bindPage();
 }
 function go(k){if(location.hash!=='#'+k)location.hash=k;else route()}
-function route(){{const em=(location.hash||'').match(/^#empno-(\d+)/);if(em){/* 2026-11-25 從 HRA Portal／HRA-PAY 員工小卡「開 VRT HR 員工頁」 */try{history.replaceState(null,'',location.pathname+location.search+'#emp')}catch(e){location.hash='#emp'}let n=0;const t=setInterval(()=>{n++;try{if(typeof emp==='function'&&emp(em[1])){clearInterval(t);openEmp(em[1])}else if(n>40)clearInterval(t)}catch(e){if(n>40)clearInterval(t)}},400)}}let h=decodeURIComponent((location.hash||'#dashboard').slice(1));SOLO=h.startsWith('solo-');if(SOLO)h=h.slice(5);let per='';const sl=h.indexOf('/');if(sl>0){per=h.slice(sl+1);h=h.slice(0,sl)}CUR=RENDER[h]?h:'dashboard';if(per&&CUR!=='dashboard'){const st=S(CUR);if(/^\d{4}-\d{2}$/.test(per)){st.pt='M';st.anchor=per+'-01';st.page=0;saveNav(CUR)}else if(/^\d{4}$/.test(per)){st.pt='Y';st.anchor=per+'-01-01';st.page=0;saveNav(CUR)}}document.body.classList.toggle('solo',SOLO);$('#rail').classList.remove('open');closeDrawer();rerender();window.scrollTo(0,0);document.title=SOLO?`${t(CUR)} · VRT HR`:'VRT HR · PSJHR'}
+function route(){{const em=(location.hash||'').match(/^#empno-(\d+)/);if(em){/* 2026-11-25 從 HRA Portal／HRA-PAY 員工小卡「開 VRT HR 員工頁」 */try{history.replaceState(null,'',location.pathname+location.search+'#emp')}catch(e){location.hash='#emp'}let n=0;const t=setInterval(()=>{n++;try{if(typeof emp==='function'&&emp(em[1])){clearInterval(t);openEmp(em[1])}else if(n>40)clearInterval(t)}catch(e){if(n>40)clearInterval(t)}},400)}}let h=decodeURIComponent((location.hash||'#dashboard').slice(1));SOLO=h.startsWith('solo-');if(SOLO)h=h.slice(5);let per='';const sl=h.indexOf('/');if(sl>0){per=h.slice(sl+1);h=h.slice(0,sl)}const next=RENDER[h]?h:'dashboard';if(next!==CUR&&!per&&ST[next]&&!['C','ALL'].includes(ST[next].pt)){const a=latestHRAnchor(next,ST[next].pt);if(a)ST[next].anchor=a;}CUR=next;if(per&&CUR!=='dashboard'){const st=S(CUR);if(/^\d{4}-\d{2}$/.test(per)){st.pt='M';st.anchor=per+'-01';st.page=0;saveNav(CUR)}else if(/^\d{4}$/.test(per)){st.pt='Y';st.anchor=per+'-01-01';st.page=0;saveNav(CUR)}}document.body.classList.toggle('solo',SOLO);$('#rail').classList.remove('open');closeDrawer();rerender();window.scrollTo(0,0);document.title=SOLO?`${t(CUR)} · VRT HR`:'VRT HR · PSJHR'}
 function applyStatic(){const cb=$('#cloudBadge');if(cb)paintCloudBadge(cb);$$('[data-i]').forEach(el=>el.textContent=t(el.dataset.i));$('#gsearch').placeholder=t('search_ph');$$('#langSw button').forEach(b=>b.classList.toggle('on',+b.dataset.l===LANG));document.documentElement.lang=['zh-Hant','en','km'][LANG];const tb=$('#tintBtn');if(tb)tb.title=tt('背景顏色','Background colour','ពណ៌ផ្ទៃខាងក្រោយ');const pb=$('#piiBtn');if(pb)pb.title=tt('顯示 / 隱藏個資','Show / hide personal data','បង្ហាញ / លាក់ទិន្នន័យផ្ទាល់ខ្លួន')}
 function bindPage(){const dz=$('#drop');if(dz){dz.onclick=()=>$('#fileIn').click();dz.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#fileIn').click()}}}
  $$('.chart [data-tip]').forEach(el=>{el.onmousemove=e=>{const tp=$('#tip');tp.textContent=el.dataset.tip;tp.hidden=false;tp.style.left=Math.min(e.clientX+12,innerWidth-160)+'px';tp.style.top=(e.clientY-34)+'px'};el.onmouseleave=()=>$('#tip').hidden=true;el.ontouchstart=e=>{const tp=$('#tip');tp.textContent=el.dataset.tip;tp.hidden=false;const x=e.touches[0];tp.style.left=Math.min(x.clientX,innerWidth-160)+'px';tp.style.top=(x.clientY-44)+'px';setTimeout(()=>tp.hidden=true,1800)}})}
@@ -5189,5 +5190,5 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',boot,{once:tru
 
 </script>
 <script defer src="https://saintdou-weng.github.io/PSJERP/cosmic-nav-v1.js?v=20261206.8"></script>
-<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-liquid-nav.js?v=20261206.4" defer></script>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-liquid-nav.js?v=20261206.5" defer></script>
 </body></html>
