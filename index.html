@@ -1936,6 +1936,7 @@ function labelL(l){l=String(l||'');if(!LANG)return l;for(const w of LBLW){if(l.s
 /* import-log report names were stored as "fn 中文名"; show the name in the current language */
 const fnL=fn=>LANG&&/[\u4e00-\u9fff]/.test(String(fn||''))?'':fn;
 function logRepL(x){x=String(x||'');if(!LANG)return x;const R=REPORTS.find(R=>x===R.fn+' '+R.zh)||(x==='W_PER285 固定薪資'?{fn:'W_PER285',zh:'固定薪資',en:'Fixed salary'}:null);return R?(fnL(R.fn)?R.fn+' ':'')+tt(R.zh,R.en||R.zh):x}
+const vlc=v=>{const m=String(v==null?'':v).match(/^(.*?)\s*\((\d+)\)$/);return m?vl(m[1])+' ('+m[2]+')':vl(v)};
 const vl=v=>{if(v==null)return v;const r=VL[String(v).trim()];return r?(r[LANG]||r[1]):v};
 const MN=m=>LANG===0?(m+1)+'月':LANG===2?['មករា','កុម្ភៈ','មីនា','មេសា','ឧសភា','មិថុនា','កក្កដា','សីហា','កញ្ញា','តុលា','វិច្ឆិកា','ធ្នូ'][m]:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m];
 const md=d=>pad(d.getMonth()+1)+'/'+pad(d.getDate());
@@ -2203,7 +2204,7 @@ function tableHTML(k,rows,opts={}){
  return h;
 }
 let dT; function debounceRender(id){clearTimeout(dT);dT=setTimeout(()=>{rerender();const el=document.getElementById(id);if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}},250)}
-function sel(k,field,label,opts){const st=S(k);return `<select class="inp" style="width:auto" onchange="S('${k}').${field}=this.value;S('${k}').page=0;rerender()"><option value="">${esc(label)}: ${esc(t('ALL'))}</option>${opts.map(o=>`<option value="${esc(o[0])}" ${st[field]===o[0]?'selected':''}>${esc(vl(o[1]))}</option>`).join('')}</select>`}
+function sel(k,field,label,opts){const st=S(k);return `<select class="inp" style="width:auto" onchange="S('${k}').${field}=this.value;S('${k}').page=0;rerender()"><option value="">${esc(label)}: ${esc(t('ALL'))}</option>${opts.map(o=>`<option value="${esc(o[0])}" ${st[field]===o[0]?'selected':''}>${esc(vlc(o[1]))}</option>`).join('')}</select>`}
 function toolbar(k,rows,o={}){const st=S(k);
  const rs=o.status&&st.status?rows.filter(r=>r.status===st.status):rows;const dc={};rs.forEach(r=>{const d=r.dept||r.dept_code;if(d)dc[d]=(dc[d]||0)+1});if(st.dept&&!dc[st.dept])dc[st.dept]=0;
  const depts=o.dept?Object.keys(dc).sort((a,b)=>dc[b]-dc[a]).map(d=>[d,d+' ('+dc[d]+')']):null;
@@ -3706,7 +3707,9 @@ const XR_COLS={trans:[['period','期間','Period'],['transport','交通','Transp
 const XR_CALT={legal:['國定假日','Public holiday'],workday:['正常上班（調假）','Normal workday (swapped)'],public:['國定假日','Public holiday'],history:['廠休（歷史）','Factory holiday'],stopwork:['停工','Shutdown'],company:['公司假','Company day'],swap:['調假','Swapped day']};
 const xrV=(o,f)=>{if(f==='_name')return tt(o.zh||o.en,o.en||o.zh,o.km||o.en);if(f==='_type')return XR_CALT[o.type]?tt(XR_CALT[o.type][0],XR_CALT[o.type][1]):o.type||'';if(f==='_ym')return o.year&&o.month?o.year+'-'+pad(o.month):o._bk;if(f==='period')return o.period||o._bk;if(f==='date')return o.date||o.visitDate||o.applyDate||'';if(f==='verified')return o.verified==='true'?'✔':o.verified==='false'?'✖':'';if(f==='type'&&o.c==='otb')return o.type==='ot'?tt('加班','OT'):o.type==='bonus'?tt('獎金','Bonus'):o.type;const v=o[f]==null?'':o[f];return v==='true'?'✔':v==='false'?'—':biL(v)};
 /* 中英寫在同一格的備註（「中文。English」）：英文／高棉文模式只顯示英文那段 */
-function biL(v){if(!LANG||typeof v!=='string'||!/[\u4e00-\u9fff]/.test(v))return v;const m=v.match(/^[\s\S]*[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]\s*([A-Za-z0-9][^\u4e00-\u9fff]*)$/);return m&&/[A-Za-z]{2,}(\s+[A-Za-z]{2,}){2,}/.test(m[1])?m[1].trim():v}
+function biL(v){if(!LANG||typeof v!=='string'||!/[一-鿿]/.test(v))return v;const C=/[一-鿿]/,W=x=>(x.match(/[A-Za-z]{2,}/g)||[]).length;
+ const one=x=>{if(!C.test(x))return x;const sl=x.split(/\s+\/\s+/);if(sl.length>1){const en=sl.filter(y=>!C.test(y)&&W(y)>=2);if(en.length)return en.join(' / ').trim()}const m=x.match(/^[\s\S]*[　-〿一-鿿＀-￯]\s*([A-Za-z0-9][^一-鿿]*)$/);return m&&W(m[1])>=3?m[1].trim():x};
+ return v.split(/\s*｜\s*/).map(one).join(' | ')}
 function xrTable(c,rows,opt){opt=opt||{};const cols=XR_COLS[c].filter(([f])=>rows.some(o=>xrV(o,f)!==''));if(!rows.length)return `<p class="small muted">${tt('沒有資料','No records','គ្មានទិន្នន័យ')}</p>`;
  return `<div class="tbl-wrap"><table class="t${opt.click?' list':''}"><thead><tr>${opt.emp?`<th>${tt('工號','No.')}</th><th>${tt('姓名','Name')}</th>`:''}${cols.map(([f,z,en])=>`<th>${tt(z,en)}</th>`).join('')}</tr></thead><tbody>${rows.slice(0,opt.max||500).map(o=>{const id0=xrId(o);const id=emp(id0)?id0:(emp(id0.replace(/^0+/,''))?id0.replace(/^0+/,''):id0);return `<tr${opt.click&&id?` class="click" onclick="PROF_TAB='hr';openEmp('${esc(id)}')"`:''}>${opt.emp?`<td class="mono">${esc(id||'—')}</td><td>${esc((emp(id)||{}).name||o.name||o.nameEn||'')}</td>`:''}${cols.map(([f])=>`<td>${esc(String(xrV(o,f)))}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>${rows.length>(opt.max||500)?`<p class="small muted">${tt(`只列前 ${opt.max||500} 筆，共 ${rows.length} 筆`,`First ${opt.max||500} of ${rows.length}`)}</p>`:''}`}
 function xrProfHTML(no){const m=xrByEmp();const L=(m[String(no)]||m[String(no).replace(/^0+/,'')]||[]);if(!Object.keys(XRD()).length||XR_BUSY)xrEnsure();
