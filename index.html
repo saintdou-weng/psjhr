@@ -2189,9 +2189,9 @@ function qHit(v,q){v=String(v==null?'':v).toLowerCase();q=String(q||'').toLowerC
 function multiQ(k){const t=qTokens(S(k).q);return t.length>1?t:null}
 function rowHitsTok(r,cfg,toks){const no=String(r.emp_no||'').replace(/^0+/,'');for(const x of toks){const xl=x.toLowerCase();if(/^\d+$/.test(x)){if(no&&no===x.replace(/^0+/,''))return true}else if(cfg.q.some(f=>qHit(r[f],xl)))return true}return false}
 function filterRows(k,rows){const st=S(k),cfg=CFG[k];const q=(st.q||'').trim().toLowerCase();let out=rows.map(r=>enrichRow(k,r));
- const MQ=multiQ(k);if(MQ)return (k==='emp'?empFilt(out,st):out).filter(r=>rowHitsTok(r,cfg,MQ));
- if(k!=='emp'&&st.dept)out=out.filter(r=>(r.dept||r.dept_code)===st.dept);if(k!=='emp'&&st.status)out=out.filter(r=>r.status===st.status);if(st.type)out=out.filter(r=>(r.leave_type||r.kind||r.pay_type)===st.type);
+ const MQ=multiQ(k);if(k!=='emp'&&st.dept)out=out.filter(r=>empHas(st.dept,r.dept||r.dept_code));if(k!=='emp'&&st.status)out=out.filter(r=>empHas(st.status,r.status));if(st.type)out=out.filter(r=>empHas(st.type,r.leave_type||r.kind||r.pay_type));
  if(k==='emp')out=empFilt(out,st);
+ if(MQ)return out.filter(r=>rowHitsTok(r,cfg,MQ));
  if(q)out=out.filter(r=>cfg.q.some(f=>qHit(r[f],q)));return out}
 function tableHTML(k,rows,opts={}){
  const cfg=CFG[k],per=opts.per||30,st=S(k);const pages=Math.max(1,Math.ceil(rows.length/per));if(st.page>=pages)st.page=pages-1;if(st.page<0)st.page=0;
@@ -2204,10 +2204,10 @@ function tableHTML(k,rows,opts={}){
  return h;
 }
 let dT; function debounceRender(id){clearTimeout(dT);dT=setTimeout(()=>{rerender();const el=document.getElementById(id);if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}},250)}
-function sel(k,field,label,opts){const st=S(k);if(k==='emp')return empMultiSelect(field,label,opts);return `<select class="inp" style="width:auto" onchange="S('${k}').${field}=this.value;S('${k}').page=0;rerender()"><option value="">${esc(label)}: ${esc(t('ALL'))}</option>${opts.map(o=>`<option value="${esc(o[0])}" ${st[field]===o[0]?'selected':''}>${esc(vlc(o[1]))}</option>`).join('')}</select>`}
+function sel(k,field,label,opts){const st=S(k);if(k==='emp')return empMultiSelect(field,label,opts);if(HR_REPORT_ROWS[k]&&['dept','status','type'].includes(field)){return hrFacetHTML(k,field,label,hrReportOptions(k,field,opts,HR_REPORT_ROWS[k]))}return `<select class="inp" style="width:auto" onchange="S('${k}').${field}=this.value;S('${k}').page=0;rerender()"><option value="">${esc(label)}: ${esc(t('ALL'))}</option>${opts.map(o=>`<option value="${esc(o[0])}" ${st[field]===o[0]?'selected':''}>${esc(vlc(o[1]))}</option>`).join('')}</select>`}
 function toolbar(k,rows,o={}){const st=S(k);
- const rs=o.status&&st.status?rows.filter(r=>k==='emp'?empHas(st.status,r.status):r.status===st.status):rows;const dc={};rs.forEach(r=>{const d=r.dept||r.dept_code;if(d)dc[d]=(dc[d]||0)+1});if(k==='emp'){for(const d of empArr(st.dept))if(!dc[d])dc[d]=0}else if(st.dept&&!dc[st.dept])dc[st.dept]=0;
- const depts=o.dept?Object.keys(k==='emp'?Object.fromEntries(rows.map(r=>[r.dept||r.dept_code,dc[r.dept||r.dept_code]||0]).filter(x=>x[0])):dc).sort((a,b)=>dc[b]-dc[a]).map(d=>[d,d+' ('+dc[d]+')']):null;
+ const rs=o.status&&st.status?rows.filter(r=>empHas(st.status,r.status)):rows;const dc={};rs.forEach(r=>{const d=r.dept||r.dept_code;if(d)dc[d]=(dc[d]||0)+1});if(k==='emp'){for(const d of empArr(st.dept))if(!dc[d])dc[d]=0}else for(const d of empArr(st.dept))if(!dc[d])dc[d]=0;
+ const depts=o.dept?Object.keys(k==='emp'||HR_REPORT_ROWS[k]?Object.fromEntries([...rows.map(r=>[r.dept||r.dept_code,dc[r.dept||r.dept_code]||0]),...empArr(st.dept).map(d=>[d,dc[d]||0])].filter(x=>x[0])):dc).sort((a,b)=>dc[b]-dc[a]).map(d=>[d,d+' ('+dc[d]+')']):null;
  return `<div class="toolbar">${depts?sel(k,'dept',t('dept'),depts):''}${o.status?sel(k,'status',t('emp_status'),[['在職',tt('在職','Active')],['離職',tt('離職','Left')],['留職停薪',tt('留職停薪（產假）','Maternity / unpaid leave','ច្បាប់មាតុភាព / គ្មានប្រាក់ខែ')]]):''}${o.type?sel(k,'type',o.typeLabel||t('type'),o.type):''}
   <input class="inp grow" id="q_${k}" placeholder="${esc(t('filter'))} ${esc(tt('（多個工號用逗號分開，或直接貼一整欄）','(several IDs: separate with commas or paste a column)','(លេខច្រើន៖ ដាក់ក្បៀស)'))}" value="${esc(st.q)}" oninput="S('${k}').q=this.value;S('${k}').page=0;debounceRender('q_${k}')"></div>${multiQHTML(k,rows)}`}
 function multiQHTML(k,rows){const MQ=multiQ(k);if(!MQ)return '';const nums=MQ.filter(x=>/^\d+$/.test(x));const have=new Set(rows.map(r=>String(r.emp_no||'').replace(/^0+/,'')));const miss=nums.filter(x=>!have.has(x.replace(/^0+/,'')));
@@ -2296,8 +2296,8 @@ function renderPeriod(k){
  if(st.view==='trend')return h+trendHTML(k);
  if(st.view==='summary'){h+=kpisHTML(k,R)+bucketTable(k,R)+extraHTML(k,R)}
  else{if(k==='att'){const need=attNeed(R);if(need.length){loadAtt(need);return h+loadingHTML()}}
-  const rows=filterRows(k,rowsIn(k,R)); const tb={att:{dept:1},attexc:{dept:1,type:[['noclock',tt('未刷卡','No punch')],['oneclock',tt('單邊刷卡','One punch')],['missing',tt('未請假','Unexcused')],['other',tt('其他','Other')]],typeLabel:t('type')},leave:{dept:1,type:uniq(DB.leave.map(r=>r.leave_type)).sort().map(x=>[x,vl(x)]),typeLabel:t('leave_type')},joinleave:{dept:1,status:1},annual:{dept:1},holiday:{}}[k]||{};
-  h+=`<div class="panel">${toolbar(k,rows,tb)}${tableHTML(k,rows)}</div>`}
+  const base=rowsIn(k,R);HR_REPORT_ROWS[k]=base.map(r=>enrichRow(k,r));const rows=filterRows(k,base); const tb={att:{dept:1},attexc:{dept:1,type:[['noclock',tt('未刷卡','No punch')],['oneclock',tt('單邊刷卡','One punch')],['missing',tt('未請假','Unexcused')],['other',tt('其他','Other')]],typeLabel:t('type')},leave:{dept:1,type:uniq(DB.leave.map(r=>r.leave_type)).sort().map(x=>[x,vl(x)]),typeLabel:t('leave_type')},joinleave:{dept:1,status:1},annual:{dept:1},holiday:{}}[k]||{};
+  h+=`<div class="panel">${toolbar(k,HR_REPORT_ROWS[k],tb)}${tableHTML(k,rows)}</div>`}
  return h;
 }
 function extraHTML(k,R){
@@ -2337,7 +2337,9 @@ function unionChip(no){const u=unionOf(no);if(!u.length)return '';return `<span 
 function empSpecial(e){const d=e.det||{};const now=ymd(TODAY);const out=[];if(/^(y|是)$/i.test(String(d.pregnant||'')))out.push('preg');if(d.lact_from&&!/^0000/.test(d.lact_from)&&d.lact_from<=now&&(!d.lact_to||d.lact_to>=now))out.push('nurse');if(e.status==='留職停薪')out.push('lsp');const j=parseD(e.join_date);if(j&&(TODAY-j)/864e5<=90)out.push('new');if(!hasPhoto(e.emp_no))out.push('nophoto');if(e.org_miss)out.push('notitle');if(unionOf(e.emp_no).length)out.push('union');return out}
 function empArr(v){return Array.isArray(v)?v:v?[v]:[]}
 function empHas(v,x){return !empArr(v).length||empArr(v).includes(x||'')}
-let HR_FACET_OPEN='';
+let HR_FACET_OPEN='';const HR_REPORT_ROWS=Object.create(null);
+function hrReportOptions(k,field,opts,rows){const st=S(k),get=(r,f)=>f==='dept'?r.dept||r.dept_code:f==='type'?r.leave_type||r.kind||r.pay_type:r.status;const q=String(st.q||'').trim().toLowerCase(),mq=multiQ(k);const counts=new Map();for(const r of rows){if(!['dept','status','type'].every(f=>f===field||empHas(st[f],get(r,f))))continue;if(mq?!rowHitsTok(r,CFG[k],mq):q&&!CFG[k].q.some(f=>qHit(r[f],q)))continue;const v=get(r,field);counts.set(v,(counts.get(v)||0)+1)}return opts.flatMap(o=>{const n=counts.get(o[0])||0;return n||empArr(st[field]).includes(o[0])?[[o[0],String(o[1]).replace(/\s*\(\d+\)$/,'')+' ('+n+')']]:[]})}
+
 function hrFacetHTML(k,field,label,opts){const v=empArr(S(k)[field]);const key=k+':'+field;return `<details class="emp-multi" data-hr-facet="${esc(key)}" ${HR_FACET_OPEN===key?'open':''}><summary>${esc(label)}: ${v.length?fmt(v.length):esc(t('ALL'))}</summary><div class="emp-multi-options"><div class="hr-facet-actions"><button type="button" class="btn sm" data-hr-clear="${esc(key)}">${tt('清除','Clear','សម្អាត')}</button><button type="button" class="btn sm pri" data-hr-done>${tt('完成','Done','រួចរាល់')}</button></div>${opts.map(o=>`<label><input type="checkbox" data-hr-choice="${esc(key)}" value="${esc(o[0])}" ${v.includes(o[0])?'checked':''}> ${esc(vlc(o[1]))}</label>`).join('')}</div></details>`}
 function hrEmpOptions(rows,st,field,opts){const all=rows.map(e=>enrichRow('emp',e)),base=empFilt(all,{...st,[field]:''});return opts.flatMap(o=>{const count=empFilt(base,{[field]:[o[0]]}).length;return count||empArr(st[field]).includes(o[0])?[[o[0],String(o[1]).replace(/\s*\(\d+\)$/,'')+' ('+count+')']]:[]})}
 function empMultiSelect(field,label,opts){return hrFacetHTML('emp',field,label,hrEmpOptions([...empIdx().values()],S('emp'),field,opts))}
