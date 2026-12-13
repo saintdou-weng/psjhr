@@ -2344,9 +2344,20 @@ function hrFacetHTML(k,field,label,opts){const v=empArr(S(k)[field]);const key=k
 function hrEmpOptions(rows,st,field,opts){const all=rows.map(e=>enrichRow('emp',e)),base=empFilt(all,{...st,[field]:''});return opts.flatMap(o=>{const count=empFilt(base,{[field]:[o[0]]}).length;return count||empArr(st[field]).includes(o[0])?[[o[0],String(o[1]).replace(/\s*\(\d+\)$/,'')+' ('+count+')']]:[]})}
 function empMultiSelect(field,label,opts){return hrFacetHTML('emp',field,label,hrEmpOptions([...empIdx().values()],S('emp'),field,opts))}
 function empToggleFilter(f,v,on){hrSetChoice('emp',f,v,on)}
-function hrSetChoice(k,f,v,on){const st=S(k),a=new Set(empArr(st[f]));if(on)a.add(v);else a.delete(v);st[f]=a.size?[...a]:'';st.page=0;HR_FACET_OPEN=k+':'+f;GC.clear();rerender()}
+/* Preserve the active facet and both document/picker scroll positions across a filter redraw. */
+function hrFacetRedraw(key){
+ const find=()=>[...document.querySelectorAll('[data-hr-facet]')].find(el=>el.dataset.hrFacet===key);
+ const before=find(),sum=before?.querySelector('summary'),top=sum?.getBoundingClientRect().top,inner=before?.querySelector('.emp-multi-options')?.scrollTop||0;
+ const root=document.scrollingElement||document.documentElement,y=root.scrollTop,x=root.scrollLeft;
+ const parents=[];for(let p=before?.parentElement;p&&p!==root;p=p.parentElement){if(p.scrollHeight>p.clientHeight+1&&/auto|scroll/.test(getComputedStyle(p).overflowY))parents.push([p,p.scrollTop]);}
+ rerender();
+ const after=find();for(const [p,v] of parents)if(p.isConnected)p.scrollTop=v;
+ root.scrollTop=y;root.scrollLeft=x;
+ if(after&&Number.isFinite(top)){const anchor=after.querySelector('summary');if(anchor){const delta=anchor.getBoundingClientRect().top-top;if(Math.abs(delta)>1){const p=parents.find(([el])=>el.isConnected&&el.contains(anchor));if(p)p[0].scrollTop+=delta;else root.scrollTop+=delta;}}const panel=after.querySelector('.emp-multi-options');if(panel)panel.scrollTop=inner;}
+}
+function hrSetChoice(k,f,v,on){const st=S(k),a=new Set(empArr(st[f]));if(on)a.add(v);else a.delete(v);st[f]=a.size?[...a]:'';st.page=0;HR_FACET_OPEN=k+':'+f;GC.clear();hrFacetRedraw(k+':'+f)}
 document.addEventListener('change',e=>{const key=e.target.dataset?.hrChoice;if(!key)return;const [k,f]=key.split(':');hrSetChoice(k,f,e.target.value,e.target.checked)});
-document.addEventListener('click',e=>{const sum=e.target.closest?.('[data-hr-facet]>summary');if(sum){e.preventDefault();const key=sum.parentElement.dataset.hrFacet;HR_FACET_OPEN=HR_FACET_OPEN===key?'':key;rerender();return;}const cl=e.target.closest?.('[data-hr-clear]');if(cl){const [k,f]=cl.dataset.hrClear.split(':');S(k)[f]='';S(k).page=0;HR_FACET_OPEN=cl.dataset.hrClear;GC.clear();rerender();return;}if(e.target.closest?.('[data-hr-done]')){HR_FACET_OPEN='';rerender()}});
+document.addEventListener('click',e=>{const sum=e.target.closest?.('[data-hr-facet]>summary');if(sum){e.preventDefault();const key=sum.parentElement.dataset.hrFacet;HR_FACET_OPEN=HR_FACET_OPEN===key?'':key;hrFacetRedraw(key);return;}const cl=e.target.closest?.('[data-hr-clear]');if(cl){const [k,f]=cl.dataset.hrClear.split(':');S(k)[f]='';S(k).page=0;HR_FACET_OPEN=cl.dataset.hrClear;GC.clear();hrFacetRedraw(cl.dataset.hrClear);return;}if(e.target.closest?.('[data-hr-done]')){const key=HR_FACET_OPEN;HR_FACET_OPEN='';hrFacetRedraw(key)}});
 const EMP_AGE_MORE=[['18-25','18–25','18–25','18–25',18,25],['40-45','40–45','40–45','40–45',40,45]];
 function empFilt(out,st){return out.filter(r=>empHas(st.dept,r.dept||r.dept_code)&&empHas(st.status,r.status)&&empHas(st.sex,r.sex)&&empHas(st.stype,r.stype)&&empHas(st.jy,String(r.join_date||'').slice(0,4))&&empHas(st.mar,(r.det||{}).marital)&&empHas(st.sec,r.section)&&empHas(st.ttl,r.title)&&(!empArr(st.sp).length||empArr(st.sp).some(v=>empSpecial(r).includes(v)))&&(!empArr(st.ageb).length||empArr(st.ageb).some(v=>{const b=[...AGEB,...EMP_AGE_MORE].find(x=>x[0]===v);const a=r.age;return b&&(v==='none'?a===''||a==null:a!==''&&a!=null&&a>=b[4]&&a<=b[5])}))&&(!st.photoMode||(st.photoMode==='have'?hasPhoto(r.emp_no):st.photoMode==='miss'?!hasPhoto(r.emp_no):!!DB.photos?.[photoKey(r.emp_no)]?.dirty)))}
 function empFiltersHTML(all){const k='emp',st=S(k);all=all.map(e=>enrichRow('emp',e));const u=f=>uniq(all.map(f).filter(Boolean)).sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));const cnt=f=>{const c={};all.forEach(r=>{const v=f(r);if(v)c[v]=(c[v]||0)+1});return c};const secC=cnt(e=>e.section),ttlC=cnt(e=>e.title);
@@ -2588,7 +2599,7 @@ function showModal(html){$('#modal').innerHTML=html;$('#modal').hidden=false;$('
 let PROF_NO=null;
 /* ---------- employee profile drawer: tabs like BEST "Staff data", history lists paged ---------- */
 let PROF_TAB='prof',PROF_PG={};
-const PROF_TABS=[['prof','👤','基本資料','Personal','ព័ត៌មានផ្ទាល់ខ្លួន'],['job','🏷️','職務','Job','ការងារ'],['pay','💵','薪資','Pay','ប្រាក់ខែ'],['att','🕒','出勤','Attendance','វត្តមាន'],['leave','📝','請假／特休','Leave','ការឈប់សម្រាក'],['mat','🤱','產假／哺乳','Maternity','មាតុភាព'],['more','📚','學經歷／家庭','Background','ប្រវត្តិ'],['hr','📂','HR 紀錄','HR records','កំណត់ត្រា HR'],['note','🗒️','備註','Notes','កំណត់ចំណាំ']];
+const PROF_TABS=[['prof','👤','基本資料','Personal','ព័ត៌មានផ្ទាល់ខ្លួន'],['job','🏷️','職務','Job','ការងារ'],['pay','💵','薪資','Pay','ប្រាក់ខែ'],['att','🕒','出勤','Attendance','វត្តមាន'],['leave','📝','請假／特休','Leave','ការឈប់សម្រាក'],['mat','🤱','產假／哺乳','Maternity','មាតុភាព'],['more','📚','學經歷／家庭','Background','ប្រវត្តិ'],['training','📘','培訓紀錄','Training','ការបណ្ដុះបណ្ដាល'],['hr','📂','HR 紀錄','HR records','កំណត់ត្រា HR'],['note','🗒️','備註','Notes','កំណត់ចំណាំ']];
 /* v0.2.21 每個頁籤上方：編輯（該頁的欄位）、匯出 Excel、列印、匯入 */
 const PF={prof:['marital','passport','blood','dependents','family_ins','tel_home','mobile2','address','addr_home','birth_place','nssf'],job:['staff_type','shift','rest_type','wage_type','cost_type','cal_ot','ot_record','allow_claim','control','ins_date','ins_end','sen_acc','sen_deduct','sen_act','group','position'],bank:['bank_name','account','ins_pay','nssf_pay'],edu:['education','major']};
 function profToolsHTML(no,tab){const q=`'${esc(no)}'`,P=`{emp_no:${q}}`;const ym=monthKey(TODAY);const B=(ic,l,on)=>`<button class="btn sm" onclick="${on}">${ic} ${l}</button>`;let ed='';
@@ -2746,10 +2757,19 @@ function openEmp(no,keep){
  }
  if(T0==='more'){
   h+=H3('🎓','學歷','Education','ការអប់រំ')+`<div class="kv">${K('教育程度','Education','កម្រិតវប្បធម៌',tv(d.education))}${K('學校科系','School / major','សាលា / ជំនាញ',tv(d.major))}</div>`;
-  const fam=d.family_list||[],tr=d.training||[],xp=d.experience||[];
+  const fam=d.family_list||[],xp=d.experience||[];
   h+=H3('👨‍👩‍👧','家庭成員','Family members','សមាជិកគ្រួសារ')+(fam.length?pagedHTML('fam',fam,10,part=>`<div class="tbl-wrap"><table class="t"><tbody>${part.map(x=>`<tr><td>${esc(x.name||'')}</td><td>${esc(vl(x.relation||''))}</td><td class="mono small">${dv(x.birthday)}</td><td>${esc(x.note||'')}</td></tr>`).join('')}</tbody></table></div>`):`<p class="small muted">${tt('還沒匯入（BEST Staff data 的這一頁要逐人讀取，尚未做）。','Not imported yet (this BEST Staff data page has to be read person by person).','មិនទាន់នាំចូល (ទំព័រនេះក្នុង BEST ត្រូវអានម្នាក់ៗ)។')}</p>`);
-  h+=H3('📘','訓練紀錄','Training','ការបណ្ដុះបណ្ដាល')+(tr.length?pagedHTML('tr',tr,10,part=>`<div class="tbl-wrap"><table class="t"><tbody>${part.map(x=>`<tr><td class="mono small">${dv(x.from)}</td><td class="mono small">${dv(x.to)}</td><td>${esc(x.name||'')}</td><td>${esc(x.note||'')}</td></tr>`).join('')}</tbody></table></div>`):`<p class="small muted">${tt('還沒匯入（BEST Staff data 的這一頁要逐人讀取，尚未做）。','Not imported yet (this BEST Staff data page has to be read person by person).','មិនទាន់នាំចូល (ទំព័រនេះក្នុង BEST ត្រូវអានម្នាក់ៗ)។')}</p>`);
+
   h+=H3('💼','工作經歷','Work experience','បទពិសោធន៍ការងារ')+(xp.length?pagedHTML('xp',xp,10,part=>`<div class="tbl-wrap"><table class="t"><tbody>${part.map(x=>`<tr><td class="mono small">${dv(x.from)}</td><td class="mono small">${dv(x.to)}</td><td>${esc(x.company||'')}</td><td>${esc(x.position||'')}</td></tr>`).join('')}</tbody></table></div>`):`<p class="small muted">${tt('還沒匯入（BEST Staff data 的這一頁要逐人讀取，尚未做）。','Not imported yet (this BEST Staff data page has to be read person by person).','មិនទាន់នាំចូល (ទំព័រនេះក្នុង BEST ត្រូវអានម្នាក់ៗ)។')}</p>`);
+ }
+ if(T0==='training'){
+  const tr=Array.isArray(d.training)?d.training:[];
+  h+=H3('📘','員工培訓紀錄','Employee training records','កំណត់ត្រាបណ្តុះបណ្តាល');
+  h+=`<p class="small muted">${tt('培訓平台為正式新增、編輯、附件及雲端管理入口。歷史 BEST 紀錄與培訓平台逐人工號資料需分開核對；未配對不代表未參訓。','Use the training platform for editing, attachments and cloud management. BEST history and individual attendance must be reconciled; unmatched does not mean absent.','សូមពិនិត្យកំណត់ត្រាបុគ្គលិកនៅក្នុងប្រព័ន្ធបណ្តុះបណ្តាល។')}</p>`;
+  if(!PROF_ALL)h+=`<a class="btn pri sm" href="https://saintdou-weng.github.io/ac-audit/vrt_training_v1.html" target="_blank" rel="noopener">📋 ${tt('開啟培訓平台','Open training platform','បើកប្រព័ន្ធបណ្តុះបណ្តាល')}</a>`;
+  h+=H3('📚','BEST 歷史培訓','BEST training history','ប្រវត្តិបណ្តុះបណ្តាល BEST');
+  h+=tr.length?pagedHTML('tr',tr,10,part=>`<div class="tbl-wrap"><table class="t"><thead><tr><th>${tt('開始','From')}</th><th>${tt('結束','To')}</th><th>${tt('課程','Course')}</th><th>${tt('備註','Notes')}</th></tr></thead><tbody>${part.map(x=>`<tr><td>${dv(x.from)}</td><td>${dv(x.to)}</td><td>${esc(x.name||'')}</td><td>${esc(x.note||'')}</td></tr>`).join('')}</tbody></table></div>`):`<p class="small muted">${tt('尚未匯入個人 BEST 培訓歷史。','Individual BEST training history not imported.','មិនទាន់នាំចូល')}</p>`;
+  h+=H3('🔗','正式培訓平台個人連動','Individual training integration','ការភ្ជាប់បុគ្គលិក')+`<p class="small muted">${tt('待以正式參訓工號名單建立連動；不以部門或人數推定個人出席。','Pending verified attendee-ID integration. Department or headcount alone does not establish attendance.','រង់ចាំបញ្ជីលេខបុគ្គលិកដែលបានផ្ទៀងផ្ទាត់។')}</p>`;
  }
  if(T0==='hr'){h+=exitBlock(no,e.leave_date||d.leave_date,H3,K,dv);h+=xrProfHTML(no)}
  if(T0==='note'){
