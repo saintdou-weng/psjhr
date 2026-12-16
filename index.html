@@ -2608,11 +2608,37 @@ let PROF_NO=null;
 /* S14: central HR training is the single writer; employee cards read exact verified IDs only. */
 const HRTR={rows:null,at:0,source:'',error:'',pending:null};
 function hrTrNorm(v){const s=String(v??'').trim();return /^\d+$/.test(s)?s.replace(/^0+(?=\d)/,''):''}
-function hrTrIndex(records){const out=new Map(),seen=new Set();for(const [month,arr] of Object.entries(records||{})){if(!Array.isArray(arr))continue;for(const r of arr){if(!r||typeof r!=='object'||r._deleted)continue;const k=month+'|'+String(r.id||[r.subject,r.date,r.trainer].join('|'));if(seen.has(k))continue;seen.add(k);const ids=new Set();for(const m of String(r.remarks||'').matchAll(/(?:^|\n)\[VRT_ATTENDEE_IDS:([0-9,]+)\](?=\n|$)/g)){for(const id of m[1].split(',')){const v=hrTrNorm(id);if(v)ids.add(v)}}for(const id of ids){if(!out.has(id))out.set(id,[]);out.get(id).push({...r,month,remarks:String(r.remarks||'').replace(/(?:^|\n)\[VRT_ATTENDEE_IDS:[0-9,]+\](?=\n|$)/g,'').trim()})}}}for(const rows of out.values())rows.sort((a,b)=>String(b.date||b.month).localeCompare(String(a.date||a.month)));return out}
+/* Employee card is a read-only view. Do not silently choose between conflicting versions
+   of one training event, and do not collapse different legacy sessions by subject/date alone. */
+function hrTrIndex(records){
+ const out=new Map(),groups=new Map();let conflicts=0;
+ const tag=/(?:^|\n)\[VRT_ATTENDEE_IDS:([0-9,]+)\](?=\n|$)/g;
+ const signature=v=>v&&typeof v==='object'?(Array.isArray(v)?'['+v.map(signature).join(',')+']':'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+signature(v[k])).join(',')+'}'):JSON.stringify(v);
+ for(const [month,arr] of Object.entries(records||{})){
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||!Array.isArray(arr))continue;
+  for(const r of arr){
+   if(!r||typeof r!=='object'||Array.isArray(r))continue;
+   const id=String(r.id??'').trim(),key=JSON.stringify([month,id?'id':'legacy',id||signature(r)]);
+   const prior=groups.get(key);
+   if(!prior){groups.set(key,{r,month,conflict:false});continue;}
+   if(prior.r!==r&&signature(prior.r)!==signature(r))prior.conflict=true;
+  }
+ }
+ for(const {r,month,conflict} of groups.values()){
+  if(conflict){conflicts++;continue;}
+  if(r._deleted||r._del)continue;
+  const notes=String(r.remarks||'').replace(/\r\n?/g,'\n'),ids=new Set();
+  for(const m of notes.matchAll(tag))for(const id of m[1].split(',')){const v=hrTrNorm(id);if(v)ids.add(v)}
+  for(const id of ids){if(!out.has(id))out.set(id,[]);out.get(id).push({...r,month,remarks:notes.replace(tag,'').trim()})}
+ }
+ for(const rows of out.values())rows.sort((a,b)=>String(b.date||b.month).localeCompare(String(a.date||a.month)));
+ out.conflicts=conflicts;return out;
+}
 function hrTrLocal(){return new Promise(resolve=>{let q;try{q=indexedDB.open('vrt3_store',1)}catch(_){return resolve(null)}q.onupgradeneeded=()=>{q.transaction.abort();resolve(null)};q.onerror=()=>resolve(null);q.onblocked=()=>resolve(null);q.onsuccess=()=>{const db=q.result;try{const r=db.transaction('kv','readonly').objectStore('kv').get('vrt3_rc');r.onsuccess=()=>{db.close();try{const v=r.result;resolve(typeof v==='string'?JSON.parse(v):v||null)}catch(_){resolve(null)}};r.onerror=()=>{db.close();resolve(null)}}catch(_){db.close();resolve(null)}}})}
 function hrTrUrl(no,r){const u=new URL('https://saintdou-weng.github.io/ac-audit/vrt_training_v1.html');u.searchParams.set('emp',String(no));u.searchParams.set('view','employee');if(r&&/^\d{4}-\d{2}$/.test(r.month||''))u.searchParams.set('month',r.month);return u.href}
 function hrTrHtml(no){const id=hrTrNorm(no),rows=HRTR.rows?.get(id)||[];const state=HRTR.source==='cloud'?tt('雲端已讀取','Cloud read'):HRTR.source==='local'?tt('本機快取（未確認已同步）','Local cache (not confirmed synced)'):tt('尚未讀取','Not loaded');
 let h='<p class="small muted">'+esc(state+(HRTR.at?' · '+new Date(HRTR.at).toLocaleString():''))+(HRTR.error?' · '+esc(tt('雲端讀取失敗，保留已讀資料','Cloud unavailable; showing cached data')):'')+'</p>';
+if(HRTR.rows?.conflicts)h+='<p class="small muted">'+esc(tt('培訓來源有 '+HRTR.rows.conflicts+' 組版本衝突，未計入個人紀錄；請至正式培訓平台核對。','Training source has '+HRTR.rows.conflicts+' conflicting event groups; excluded pending review in the training platform.','មានកំណត់ត្រាបណ្តុះបណ្តាលផ្ទុយគ្នា '+HRTR.rows.conflicts+' ក្រុម សូមផ្ទៀងផ្ទាត់ក្នុងប្រព័ន្ធបណ្តុះបណ្តាល។'))+'</p>';
 if(!HRTR.rows)return h+'<p class="small muted">'+tt('讀取正式培訓紀錄中／尚未讀取。','Training records not yet loaded.')+'</p>';
 if(!rows.length)return h+'<p class="small muted">'+tt('尚無已核對工號的參訓紀錄；請開啟培訓平台核對所有年月及原始簽到表。不代表員工未參訓。','No verified ID matches; this does not mean no attendance.')+'</p>';
 return h+'<div class="tbl-wrap"><table class="t"><thead><tr><th>'+tt('日期','Date')+'</th><th>'+tt('課程','Course')+'</th><th>'+tt('講師','Trainer')+'</th><th>'+tt('時數','Duration')+'</th><th>'+tt('備註','Notes')+'</th><th>'+tt('附件','Evidence')+'</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.date||r.month)+'</td><td><a href="'+esc(hrTrUrl(no,r))+'" target="_blank" rel="noopener">'+esc(r.subject||'')+'</a></td><td>'+esc(r.trainer||'')+'</td><td>'+esc(r.duration||'')+'</td><td>'+esc(r.remarks||'')+'</td><td>'+ (Array.isArray(r.evidence)?r.evidence.map(e=>{const u=String(e?.url||e?.webViewUrl||e?.downloadUrl||'');return /^https:\/\/(?:drive|docs)\.google\.com\//i.test(u)?'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(e.name||tt('附件','Attachment'))+'</a>':''}).filter(Boolean).join(' · '):'')+'</td></tr>').join('')+'</tbody></table></div>'}
