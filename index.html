@@ -1,4 +1,5 @@
-<!DOCTYPE html><html data-vrt-group-fold lang="zh-Hant" data-theme="light"><head>
+<!DOCTYPE html><html data-vrt-group-fold data-vrt-local-menu-order lang="zh-Hant" data-theme="light"><head>
+<script defer src="https://saintdou-weng.github.io/ac-admin/shared/vrt-local-menu-order-v1.js?v=20261219.1"></script>
 <script defer src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>VRT HR · PSJHR</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -3671,7 +3672,7 @@ function renderBenefits(){
  const k='benefits';const st=S(k);if(!st.tab)st.tab='al';const R=rangeOf(st);const asof=ymd(R.to>TODAY?TODAY:R.to);const ym=asof.slice(0,7);
  const tabs=[['al',tt('特休','Annual leave')],['sen',tt('年資金','Seniority pay')],['mat',tt('產假','Maternity')],['quit',tt('離職結算','Leaving settlement')]];
  let h=pageHead(k,`<button class="btn sm" onclick="exportCalc('benefits')">${esc(t('export'))}</button><button class="btn sm" onclick="openPayCfg()">⚙️ ${tt('參數','Parameters')}</button>`)+pnav(k,{pts:['M','Y']});
- h+=`<div class="seg" style="margin:10px 0">${tabs.map(([x,l])=>`<button class="${st.tab===x?'on':''}" onclick="S('benefits').tab='${x}';S('benefits').page=0;rerender()">${l}</button>`).join('')}</div>`;
+ h+=`<div class="seg" data-vrt-menu-order="psjhr-benefits-tabs" style="margin:10px 0">${tabs.map(([x,l])=>`<button data-vrt-menu-key="${esc(x)}" class="${st.tab===x?'on':''}" onclick="S('benefits').tab='${x}';S('benefits').page=0;rerender()">${l}</button>`).join('')}</div>`;
  const act=[...empIdx().values()].filter(e=>e.status==='在職'&&e.join_date&&e.join_date<=asof);let rows,cols,note;const B=C().ben;
  if(st.tab==='al'){rows=act.map(e=>alRow(e,asof));note=tt(`特休：每年 ${B.alBase} 天，每滿 ${B.alEvery} 年加 1 天；依當年在職月數累積；已休＝BEST 請假 A.L.；折現＝(底薪類月薪 ÷ 26) × 剩餘天數（同 HRA-PAY）。時點 ${asof}。`,`Annual leave: ${B.alBase} days + 1 per ${B.alEvery} years, accrued by months this year; used = BEST A.L. leave; cash = monthly pay ÷ 26 × days left (as HRA-PAY). As of ${asof}.`,`ច្បាប់ប្រចាំឆ្នាំ: ${B.alBase} ថ្ងៃ + 1 ថ្ងៃរៀងរាល់ ${B.alEvery} ឆ្នាំ ប្រមូលតាមខែធ្វើការក្នុងឆ្នាំនេះ; បានប្រើ = ច្បាប់ A.L. ក្នុង BEST; សាច់ប្រាក់ = ប្រាក់ខែ ÷ 26 × ថ្ងៃនៅសល់ (ដូច HRA-PAY)។ គិតត្រឹម ${asof}។`);
   cols=[['emp_no',t('emp_no')],['name',t('name')],['dept',t('dept')],['yrs',tt('年資','Years'),'n'],['ent',tt('年度天數','Entitled'),'n'],['acc',tt('已累積','Accrued'),'n1'],['used',tt('已休','Used'),'n1'],['left',tt('剩餘','Left'),'n1'],['best_left',tt('BEST 剩餘時數','BEST hrs left'),'n1'],['cash',tt('折現 USD','Cash USD'),'n2']];
@@ -4384,7 +4385,7 @@ window.addEventListener('hashchange',()=>{const m=location.hash.match(/^#salstru
    h+=`<a href="#${k}" class="${k===cur?'on':''}"><span class="ic">${ic}</span><span>${esc(navLabel(k))}</span>${ct}</a>` });
   $('#nav').innerHTML=h };
  function hubTabs(k){ const n=NAV.find(x=>x[0]===HUB_OF[k]); if(!n||n[3].length<2)return '';
-  return `<div class="hub-tabs" role="tablist">${n[3].map(m=>`<a href="#${m}" class="${m===k?'on':''}" role="tab">${tabIco(m)} ${esc(t(m))}${isFr(m)?` <i class="ptag" title="${esc(SITES[FR[m][0]].name)}">${esc(SITES[FR[m][0]].tag)}</i>`:''}</a>`).join('')}${isFr(k)?`<a class="hub-ext" href="${esc(frUrl(k))}" target="_blank" rel="noopener" title="${esc(t('frame_open'))}">↗</a>`:''}</div>` }
+  return `<div class="hub-tabs" role="tablist"${!isFr(k)&&k!=='dashboard'?` data-vrt-menu-order="psjhr-hub-${esc(n[0])}"`:''}>${n[3].map(m=>`<a href="#${m}" data-vrt-menu-key="${esc(m)}"${/^(?:settings|sync|admin|smart-import)$/i.test(m)?' data-vrt-menu-fixed':''} class="${m===k?'on':''}" role="tab">${tabIco(m)} ${esc(t(m))}${isFr(m)?` <i class="ptag" title="${esc(SITES[FR[m][0]].name)}">${esc(SITES[FR[m][0]].tag)}</i>`:''}</a>`).join('')}${isFr(k)?`<a class="hub-ext" href="${esc(frUrl(k))}" target="_blank" rel="noopener" title="${esc(t('frame_open'))}">↗</a>`:''}</div>` }
  const frUrl=k=>SITES[FR[k][0]].base+FR[k][1];
  function renderFrame(k){ const f=FR[k],S=SITES[f[0]],url=frUrl(k);
   return `<div class="ph fr-ph"><div style="min-width:0"><h1>${tabIco(k)} ${esc(t(k))} <span class="hr-chip fr-chip">${esc(S.name)}</span></h1><div class="sub">${esc(t('frame_note').replace(/\{p\}/g,S.name))}</div></div>
