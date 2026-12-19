@@ -1,4 +1,4 @@
-<!DOCTYPE html><html data-vrt-group-fold data-vrt-local-menu-order lang="zh-Hant" data-theme="light"><head>
+<!DOCTYPE html><html data-hra-home-orders data-vrt-group-fold data-vrt-local-menu-order lang="zh-Hant" data-theme="light"><head>
 <script defer src="https://saintdou-weng.github.io/ac-admin/shared/vrt-local-menu-order-v1.js?v=20261219.1"></script>
 <script defer src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>VRT HR · PSJHR</title>
@@ -2679,7 +2679,8 @@ async function profExport(no){await hrTrainingEnsure();if(typeof XLSX==='undefin
 async function profPrint(no){await hrTrainingEnsure();const e=emp(no)||{};const css=[...document.querySelectorAll('style')].map(x=>x.outerHTML).join('');const head=$('#drawer .dh');
  const body=profCollect(no).map(([n,db])=>`<section class="pp"><h2>${esc(n)}</h2>${db.innerHTML}</section>`).join('');
  const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
- const d=f.contentDocument;d.open();d.write(`<!doctype html><html><head><meta charset="utf-8"><title>VRT HR ${esc(no)}</title>${css}<style>body{background:#fff!important;padding:16px}button,.pager,.ptools,.icon-btn{display:none!important}.pii{filter:none!important}.pp{break-inside:auto;margin-bottom:14px}.pp h2{font-size:16px;border-bottom:2px solid #0F766E;padding-bottom:4px;margin:16px 0 8px}.tbl-wrap{overflow:visible!important}.dh{display:flex;gap:12px;align-items:center}@page{size:A4;margin:12mm}</style></head><body>${head?head.outerHTML:''}<div class="small muted">VRT HR · ${esc(ymd(TODAY))}</div>${body}</body></html>`);d.close();
+ const d=f.contentDocument;d.open();d.write(`<!doctype html><html><head><meta charset="utf-8"><title>VRT HR ${esc(no)}</title>${css}<style>body{background:#fff!important;padding:16px}button,.pager,.ptools,.icon-btn{display:none!important}.pii{filter:none!important}.pp{break-inside:auto;margin-bottom:14px}.pp h2{font-size:16px;border-bottom:2px solid #0F766E;padding-bottom:4px;margin:16px 0 8px}.tbl-wrap{overflow:visible!important}.dh{display:flex;gap:12px;align-items:center}@page{size:A4;margin:12mm}</style></head><body>${head?head.outerHTML:''}<div class="small muted">VRT HR · ${esc(ymd(TODAY))}</div>${body}<script src="./shared/vrt-hra-home-order-v1.js?v=20261219.1" defer></script>
+</body></html>`);d.close();
  setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(x){}setTimeout(()=>f.remove(),60000)},600)}
 function profTab(k){PROF_TAB=k;if(PROF_NO){CONT_RESET=true;openEmp(PROF_NO,true)}}
 function profPg(k,d){PROF_PG[k]=Math.max(0,(PROF_PG[k]||0)+d);if(PROF_NO)openEmp(PROF_NO,true)}
@@ -5084,8 +5085,8 @@ function html(k,gs,extra){
   var ov=slides[0];
   return (k.length||extra.length?'<div class="hd-box" style="--c:'+ov.c+'"><div class="hd-head"><h2>'+esc(ov.t)+'</h2><span class="pl">'+(k.length||extra.length)+' '+tx('項','items','ធាតុ')+'</span></div>'+(k.length?'<div class="hd-tiles">'+k.map(tileK).join('')+'</div>':'')+
     (extra.length?'<div class="hd-tiles">'+extra.map(function(x,j){return tileM(x,'0:'+j);}).join('')+'</div>':'')+'</div>':'')+
-   '<div class="hd-cards">'+slides.slice(1).map(function(g,i){var n=i+1,sum=0;g.items.forEach(function(x){if(/^\d+$/.test(x.b||''))sum+=+x.b;});
-    return '<button type="button" class="hd-card" style="--c:'+g.c+'" data-hgo="'+n+'"><span class="ic">'+(g.items[0].svg||esc(g.items[0].ic))+'</span><b>'+esc(g.t)+'</b><span class="pv">'+esc(g.items.slice(0,4).map(function(x){return x.t;}).join(' · '))+'</span>'+
+   '<div class="hd-cards" data-hra-home-grid="psjhr-home-groups">'+slides.slice(1).map(function(g,i){var n=i+1,sum=0;g.items.forEach(function(x){if(/^\d+$/.test(x.b||''))sum+=+x.b;});
+    return '<button type="button" class="hd-card" style="--c:'+g.c+'" data-hgo="'+n+'" data-hra-home-card="'+esc(g.items[0].go||'g'+n)+'"><span class="ic">'+(g.items[0].svg||esc(g.items[0].ic))+'</span><b>'+esc(g.t)+'</b><span class="pv">'+esc(g.items.slice(0,4).map(function(x){return x.t;}).join(' · '))+'</span>'+
      '<span class="ft"><span class="n">'+g.items.length+' '+tx('項','pages','ទំព័រ')+'</span>'+(sum?'<span class="s">'+sum+'</span>':'')+'<span class="go">›</span></span></button>';}).join('')+'</div>';}
  return '<div class="hd-compact"><label>'+tx('切換動畫','Card transition','ចលនាប្ដូរកាត')+' <select data-hd-effect>'+[['slide','滑動','Slide','អូស'],['rotate','旋轉','Rotate','បង្វិល'],['fade','淡入淡出','Fade','បន្ថយពន្លឺ'],['none','無動畫','None','គ្មាន']].map(function(o){return '<option value="'+o[0]+'"'+(TURN===o[0]?' selected':'')+'>'+tx(o[1],o[2],o[3])+'</option>';}).join('')+'</select></label></div><div class="hd-tabs">'+slides.map(function(sl,i){return '<button type="button" class="hd-tab" style="--c:'+sl.c+'" data-hd="'+i+'"><i></i>'+esc(sl.t)+'</button>';}).join('')+'</div>'+
   '<div class="hd-carw"><button type="button" class="hd-nav l" data-hdp="-1" aria-label="Previous">‹</button><div class="hd-car" data-noswipe>'+
