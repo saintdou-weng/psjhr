@@ -1,7 +1,7 @@
 <!DOCTYPE html><html data-psj-personal-menus="hr" data-hra-home-orders data-vrt-group-fold data-vrt-local-menu-order lang="zh-Hant" data-theme="light"><head><style>.hd-card.psjm-color{--cc:var(--psjm-tint)!important}</style><script src="./psj-personal-menu-v1.js?v=20261220.1" defer></script>
 <script defer src="./shared/vrt-hra-layout-order-v1.js?v=20261219.1"></script>
 <script defer src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>VRT HR · PSJHR</title>
+<title>PSJHR · 人事</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+Khmer:wght@400;600&family=Noto+Sans+TC:wght@400;500;700&display=swap">
@@ -442,7 +442,7 @@ table.cover td.ok{background:#E2F0D9}table.cover td.part{background:#FFF2CC}tabl
 <style>.emp-multi{border:1px solid var(--line);border-radius:8px;padding:7px;min-width:100px}.emp-multi summary{cursor:pointer}.emp-multi-options{display:grid;gap:5px;max-height:240px;overflow:auto;padding:6px}.emp-multi-options label{display:flex;gap:7px;align-items:center}</style></head><body>
 <div class="app" id="app">
   <aside class="rail" id="rail">
-    <div class="brand"><div class="brand-mark">VRT</div><div><b>HR</b><span>PSJHR · Vantage River Textiles</span></div></div>
+    <div class="brand"><div class="brand-mark">PSJ</div><div><b>HR</b><span>PSJHR · Vantage River Textiles</span></div></div>
     <nav class="nav" id="nav"></nav>
     <div class="rail-foot">
       <div class="ro-pill">● <span data-i="legacy_ro"></span></div>
@@ -2679,7 +2679,7 @@ async function profExport(no){await hrTrainingEnsure();if(typeof XLSX==='undefin
 async function profPrint(no){await hrTrainingEnsure();const e=emp(no)||{};const css=[...document.querySelectorAll('style')].map(x=>x.outerHTML).join('');const head=$('#drawer .dh');
  const body=profCollect(no).map(([n,db])=>`<section class="pp"><h2>${esc(n)}</h2>${db.innerHTML}</section>`).join('');
  const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
- const d=f.contentDocument;d.open();d.write(`<!doctype html><html><head><meta charset="utf-8"><title>VRT HR ${esc(no)}</title>${css}<style>body{background:#fff!important;padding:16px}button,.pager,.ptools,.icon-btn{display:none!important}.pii{filter:none!important}.pp{break-inside:auto;margin-bottom:14px}.pp h2{font-size:16px;border-bottom:2px solid #0F766E;padding-bottom:4px;margin:16px 0 8px}.tbl-wrap{overflow:visible!important}.dh{display:flex;gap:12px;align-items:center}@page{size:A4;margin:12mm}</style></head><body>${head?head.outerHTML:''}<div class="small muted">VRT HR · ${esc(ymd(TODAY))}</div>${body}<script src="./shared/vrt-hra-home-order-v1.js?v=20261219.2" defer></script>
+ const d=f.contentDocument;d.open();d.write(`<!doctype html><html><head><meta charset="utf-8"><title>VRT HR ${esc(no)}</title>${css}<style>body{background:#fff!important;padding:16px}button,.pager,.ptools,.icon-btn{display:none!important}.pii{filter:none!important}.pp{break-inside:auto;margin-bottom:14px}.pp h2{font-size:16px;border-bottom:2px solid #0F766E;padding-bottom:4px;margin:16px 0 8px}.tbl-wrap{overflow:visible!important}.dh{display:flex;gap:12px;align-items:center}@page{size:A4;margin:12mm}</style></head><body>${head?head.outerHTML:''}<div class="small muted">VRT HR · ${esc(ymd(TODAY))}</div>${body}
 </body></html>`);d.close();
  setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(x){}setTimeout(()=>f.remove(),60000)},600)}
 function profTab(k){PROF_TAB=k;if(PROF_NO){CONT_RESET=true;openEmp(PROF_NO,true)}}
@@ -5313,4 +5313,5 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',boot,{once:tru
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-report-ref-v1.js?v=20261214.5" defer></script>
 <script src="https://saintdou-weng.github.io/ac-ga-exp/shared/vrt-multi-filter.js?v=20261218.fold2" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/app/vrtos-app.js?v=20261218.1" defer></script>
+<script src="./shared/vrt-hra-home-order-v1.js?v=20261219.2" defer></script>
 </body></html>
