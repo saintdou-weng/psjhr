@@ -1,0 +1,5 @@
+#psjhr-app-settings .psjhr-app-row{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:7px 0}
+#psjhr-app-settings{overflow-wrap:anywhere}
+#psjhr-app-settings [data-app-status]:empty{display:none}
+#psjhr-app-settings details{margin-top:8px}
+#psjhr-app-settings summary{cursor:pointer;color:inherit;min-height:28px;font-weight:650}
