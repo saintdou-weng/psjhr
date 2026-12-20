@@ -1,4 +1,4 @@
-<!DOCTYPE html><html data-psj-personal-menus="hr" data-hra-home-orders data-vrt-group-fold data-vrt-local-menu-order lang="zh-Hant" data-theme="light"><head><style>.hd-card.psjm-color{--cc:var(--psjm-tint)!important}</style><script src="./psj-personal-menu-v1.js?v=20261220.1" defer></script>
+<!DOCTYPE html><html data-psj-report-bottom data-psj-compact-row data-psj-personal-menus="hr" data-hra-home-orders data-vrt-group-fold data-vrt-local-menu-order lang="zh-Hant" data-theme="light"><head><style>.hd-card.psjm-color{--cc:var(--psjm-tint)!important}</style><script src="./psj-personal-menu-v1.js?v=20261220.1" defer></script>
 <script defer src="./shared/vrt-hra-layout-order-v1.js?v=20261219.1"></script>
 <script defer src="https://saintdou-weng.github.io/ac-admin/shared/vrt-group-fold-v1.js?v=20261219.1"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>PSJHR · 人事</title>
@@ -455,7 +455,7 @@ table.cover td.ok{background:#E2F0D9}table.cover td.part{background:#FFF2CC}tabl
   </aside>
   <div class="main">
     <header class="top">
-      <button class="icon-btn menu-btn" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <button class="icon-btn menu-btn" id="menuBtn" aria-label="Menu"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true" focusable="false" data-psj-w style="display:inline-block;vertical-align:middle;flex:none"><circle cx="32" cy="32" r="29" fill="#14385c" stroke="#78a8cb" stroke-width="2"/><path d="M14.5 22.5 23.2 43 32 28.6 40.8 43 49.5 22.5" fill="none" stroke="#fff" stroke-width="4.3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="solo-bar"><a href="#dashboard" id="soloBack" class="btn sm">← <span data-i="back_portal"></span></a></div>
       <div class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -3727,11 +3727,11 @@ function rerender(){clearTimeout(window.__eis);window.__eis=setTimeout(()=>{try{
  }
 }
 function go(k){if(location.hash!=='#'+k)location.hash=k;else route()}
-function route(){{const em=(location.hash||'').match(/^#empno-(\d+)/)||(location.hash||'').match(/^#qr=employee(?:\||%7C)(\d+)$/i);if(em){/* 2026-11-25 從 HRA Portal／HRA-PAY 員工小卡「開 VRT HR 員工頁」 */try{history.replaceState(null,'',location.pathname+location.search+'#emp')}catch(e){location.hash='#emp'}let n=0;const t=setInterval(()=>{n++;try{if(typeof emp==='function'&&emp(em[1])){clearInterval(t);openEmp(em[1])}else if(n>40)clearInterval(t)}catch(e){if(n>40)clearInterval(t)}},400)}}let h=decodeURIComponent((location.hash||'#dashboard').slice(1));SOLO=h.startsWith('solo-');if(SOLO)h=h.slice(5);let per='';const sl=h.indexOf('/');if(sl>0){per=h.slice(sl+1);h=h.slice(0,sl)}const next=RENDER[h]?h:'dashboard';if(next!==CUR&&!per&&ST[next]&&!['C','ALL'].includes(ST[next].pt)){const a=latestHRAnchor(next,ST[next].pt);if(a)ST[next].anchor=a;}CUR=next;if(per&&CUR!=='dashboard'){const st=S(CUR);if(/^\d{4}-\d{2}$/.test(per)){st.pt='M';st.anchor=per+'-01';st.page=0;saveNav(CUR)}else if(/^\d{4}$/.test(per)){st.pt='Y';st.anchor=per+'-01-01';st.page=0;saveNav(CUR)}}document.body.classList.toggle('solo',SOLO);$('#rail').classList.remove('open');closeDrawer();rerender();window.scrollTo(0,0);document.title=SOLO?`${t(CUR)} · VRT HR`:'VRT HR · PSJHR'}
+function route(){{const em=(location.hash||'').match(/^#empno-(\d+)/)||(location.hash||'').match(/^#qr=employee(?:\||%7C)(\d+)$/i);if(em){/* 2026-11-25 從 HRA Portal／HRA-PAY 員工小卡「開 VRT HR 員工頁」 */try{history.replaceState(null,'',location.pathname+location.search+'#emp')}catch(e){location.hash='#emp'}let n=0;const t=setInterval(()=>{n++;try{if(typeof emp==='function'&&emp(em[1])){clearInterval(t);openEmp(em[1])}else if(n>40)clearInterval(t)}catch(e){if(n>40)clearInterval(t)}},400)}}let h=decodeURIComponent((location.hash||'#dashboard').slice(1));SOLO=h.startsWith('solo-');if(SOLO)h=h.slice(5);let per='';const sl=h.indexOf('/');if(sl>0){per=h.slice(sl+1);h=h.slice(0,sl)}const next=RENDER[h]?h:'dashboard';if(next!==CUR&&!per&&ST[next]&&!['C','ALL'].includes(ST[next].pt)){const a=latestHRAnchor(next,ST[next].pt);if(a)ST[next].anchor=a;}CUR=next;if(per&&CUR!=='dashboard'){const st=S(CUR);if(/^\d{4}-\d{2}$/.test(per)){st.pt='M';st.anchor=per+'-01';st.page=0;saveNav(CUR)}else if(/^\d{4}$/.test(per)){st.pt='Y';st.anchor=per+'-01-01';st.page=0;saveNav(CUR)}}document.body.classList.toggle('solo',SOLO);$('#rail').classList.remove('open');closeDrawer();rerender();window.scrollTo(0,0);document.title=SOLO?`${t(CUR)} · PSJHR`:'PSJHR · 人事'}
 function applyStatic(){const cb=$('#cloudBadge');if(cb)paintCloudBadge(cb);$$('[data-i]').forEach(el=>el.textContent=t(el.dataset.i));$('#gsearch').placeholder=t('search_ph');$$('#langSw button').forEach(b=>b.classList.toggle('on',+b.dataset.l===LANG));document.documentElement.lang=['zh-Hant','en','km'][LANG];const tb=$('#tintBtn');if(tb)tb.title=tt('背景顏色','Background colour','ពណ៌ផ្ទៃខាងក្រោយ');const pb=$('#piiBtn');if(pb)pb.title=tt('顯示 / 隱藏個資','Show / hide personal data','បង្ហាញ / លាក់ទិន្នន័យផ្ទាល់ខ្លួន')}
 function bindPage(){const dz=$('#drop');if(dz){dz.onclick=()=>$('#fileIn').click();dz.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#fileIn').click()}}}
  $$('.chart [data-tip]').forEach(el=>{el.onmousemove=e=>{const tp=$('#tip');tp.textContent=el.dataset.tip;tp.hidden=false;tp.style.left=Math.min(e.clientX+12,innerWidth-160)+'px';tp.style.top=(e.clientY-34)+'px'};el.onmouseleave=()=>$('#tip').hidden=true;el.ontouchstart=e=>{const tp=$('#tip');tp.textContent=el.dataset.tip;tp.hidden=false;const x=e.touches[0];tp.style.left=Math.min(x.clientX,innerWidth-160)+'px';tp.style.top=(x.clientY-44)+'px';setTimeout(()=>tp.hidden=true,1800)}})}
-function setLang(i){LANG=i;LS.set('lang',i);try{GC.clear()}catch(e){}try{(IMPQ||[]).forEach(q=>{if(q.re&&q.P)q.P.checks=q.re()})}catch(e){}rerender();try{if(PROF_NO&&!$('#drawer').hidden)openEmp(PROF_NO,true)}catch(e){}document.title=SOLO?`${t(CUR)} · VRT HR`:'VRT HR · PSJHR'}
+function setLang(i){LANG=i;LS.set('lang',i);try{GC.clear()}catch(e){}try{(IMPQ||[]).forEach(q=>{if(q.re&&q.P)q.P.checks=q.re()})}catch(e){}rerender();try{if(PROF_NO&&!$('#drawer').hidden)openEmp(PROF_NO,true)}catch(e){}document.title=SOLO?`${t(CUR)} · PSJHR`:'PSJHR · 人事'}
 (function(){let depth=0;const ov=document.createElement('div');ov.className='drop-ov';ov.hidden=true;ov.innerHTML=`<div><b>📥 ${tt('放開即可匯入','Release to import')}</b><span>${tt('系統會自己辨識是哪一種人事報表','The system recognises each HR report')}</span></div>`;document.body.appendChild(ov);
  const hasFiles=e=>e.dataTransfer&&[...(e.dataTransfer.types||[])].includes('Files');
  document.addEventListener('dragenter',e=>{if(!hasFiles(e))return;e.preventDefault();depth++;ov.hidden=false});document.addEventListener('dragover',e=>{if(!hasFiles(e))return;e.preventDefault()});
@@ -4407,7 +4407,7 @@ window.addEventListener('hashchange',()=>{const m=location.hash.match(/^#salstru
  route=function(){ const prev=CUR; _route.apply(this,arguments); document.body.classList.toggle('framed',isFr(CUR));
   const ps=isFr(prev)?FR[prev][0]:''; const cs=isFr(CUR)?FR[CUR][0]:'';
   if(ps&&ps!==cs)refreshFrom(ps); LAST_SITE=cs;
-  if(isFr(CUR))document.title=`${t(CUR)} · VRT HR` };
+  if(isFr(CUR))document.title=`${t(CUR)} · PSJHR` };
  /* 從平台頁回來 → 重抓那個平台的雲端（只抓有變的部分），VRT HR 的數字跟著更新 */
  let RF={};
  function refreshFrom(site){ const now=Date.now(); if(RF[site]&&now-RF[site]<20000)return; RF[site]=now;
@@ -5311,8 +5311,9 @@ if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',boot,{once:tru
 <style>#psj-emp-scroll-pair{position:fixed;right:12px;bottom:calc(60px + env(safe-area-inset-bottom,0px));z-index:85;display:grid;gap:5px}#psj-emp-scroll-pair[hidden]{display:none!important}#psj-emp-scroll-pair button{width:42px;height:42px;font-size:22px;padding:0}</style>
 <script>(()=>{const d=document,b=d.createElement('div');b.id='psj-emp-scroll-pair';b.hidden=true;for(const end of [false,true]){const x=d.createElement('button');x.type='button';x.className='btn';x.textContent=end?'↓':'↑';x.setAttribute('aria-label',end?'Bottom / 底部':'Top / 頂部');x.onclick=()=>{const root=d.scrollingElement||d.documentElement;window.scrollTo({top:end?root.scrollHeight:0,behavior:'smooth'})};b.append(x)}d.body.append(b);function visible(){const page=d.getElementById('page'),drawer=d.getElementById('drawer'),modal=d.getElementById('modal');b.hidden=!(typeof CUR!=='undefined'&&CUR==='emp'&&page&&(!drawer||drawer.hidden)&&(!modal||modal.hidden))}window.addEventListener('hashchange',visible);for(const id of ['page','drawer','modal']){const e=d.getElementById(id);if(e)new MutationObserver(visible).observe(e,{childList:id==='page',attributes:true,attributeFilter:['hidden','class']})}visible()})();</script>
 <script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-section-fold-v1.js?v=20261212.1" defer></script>
-<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-report-ref-v1.js?v=20261214.5" defer></script>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/vrt-report-ref-v1.js?v=20261220.footer1" defer></script>
 <script src="https://saintdou-weng.github.io/ac-ga-exp/shared/vrt-multi-filter.js?v=20261218.fold2" defer></script>
 <script src="https://saintdou-weng.github.io/ac-admin/app/vrtos-app.js?v=20261218.1" defer></script>
 <script src="./shared/vrt-hra-home-order-v1.js?v=20261219.2" defer></script>
+<script src="https://saintdou-weng.github.io/ac-admin/shared/psj-compact-tools-v1.js?v=20261220.row1" defer></script>
 </body></html>
