@@ -18,7 +18,14 @@ window.QUIZ_V2 = window.QUIZ_V2 || [];
     compliance: ['🛡️', "CTPAT 反恐供應鏈安全", "CTPAT supply-chain security", "CTPAT សន្តិសុខខ្សែសង្វាក់ផ្គត់ផ្គង់"],
     hr: ['👥', "人資知識", "HR knowledge", "ចំណេះដឹងធនធានមនុស្ស"],
     safety: ['⛑️', "安全衛生", "Safety & health", "សុវត្ថិភាព និងសុខភាព"],
-    lean: ['🏭', "精實生產與 5S", "Lean production & 5S", "ផលិតកម្មស្លីម និង 5S"]
+    lean: ['🏭', "精實生產與 5S", "Lean production & 5S", "ផលិតកម្មស្លីម និង 5S"],
+    iq: ['💡', "IQ 推理測驗", "IQ reasoning", "តេស្ត IQ"],
+    cert: ['🎓', "台灣技能檢定", "Taiwan skill certification", "វិញ្ញាបនបត្រជំនាញតៃវ៉ាន់"],
+    art: ['🎨', "藝術", "Art", "សិល្បៈ"],
+    law: ['⚖️', "法律常識", "Law basics", "ចំណេះដឹងច្បាប់"],
+    religion: ['🕊️', "宗教與哲學", "Religions & philosophies", "សាសនា និងទស្សនវិជ្ជា"],
+    strategy: ['📗', "孫子兵法", "Sun Tzu's Art of War", "សិល្បៈសង្គ្រាមរបស់ស៊ុនជឺ"],
+    folk: ['🏮', "民俗信仰（文化與歷史）", "Folk beliefs (culture & history)", "ជំនឿប្រជាប្រិយ (វប្បធម៌ និងប្រវត្តិ)"]
   };
   const KMN = ['០', '១', '២', '៣', '៤', '៥', '៦', '៧', '៨', '៩'];
   const kmNum = n => String(n).split('').map(d => KMN[+d]).join('');

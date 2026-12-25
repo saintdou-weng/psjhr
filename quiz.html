@@ -39,7 +39,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px
 <header><a href="index.html">◀ VRT HR</a><h1 id="ttl">🧠 測驗中心</h1>
 <div class="lang" id="lang"><button data-l="0">中</button><button data-l="1">EN</button><button data-l="2">ខ្មែរ</button></div></header>
 <main id="app"></main>
-<script src="quiz-data.js"></script><script src="quiz-type16.js"></script><script src="quiz-know1.js"></script><script src="quiz-know2.js"></script><script src="quiz-know3.js"></script><script src="quiz-know4.js"></script><script src="quiz-know5.js"></script><script src="quiz-know6.js"></script><script src="quiz-know7.js"></script><script src="quiz-know8.js"></script><script src="quiz-know9.js"></script><script src="quiz-know10.js"></script><script src="quiz-know11.js"></script><script src="quiz-know12.js"></script><script src="quiz-know13.js"></script><script src="quiz-know14.js"></script><script src="quiz-know15.js"></script><script>
+<script src="quiz-data.js"></script><script src="quiz-type16.js"></script><script src="quiz-know1.js"></script><script src="quiz-know2.js"></script><script src="quiz-know3.js"></script><script src="quiz-know4.js"></script><script src="quiz-know5.js"></script><script src="quiz-know6.js"></script><script src="quiz-know7.js"></script><script src="quiz-know8.js"></script><script src="quiz-know9.js"></script><script src="quiz-know10.js"></script><script src="quiz-know11.js"></script><script src="quiz-know12.js"></script><script src="quiz-know13.js"></script><script src="quiz-know14.js"></script><script src="quiz-know15.js"></script><script src="quiz-know16.js"></script><script src="quiz-know17.js"></script><script src="quiz-know18.js"></script><script src="quiz-know19.js"></script><script>
 /* 測驗中心 v2（2026-11-26）
    · 中／英／柬三語切換；每份正式測驗約 60 分鐘、有倒數計時，時間到自動交卷。
    · 練習模式：交卷看分數與每題詳解。考試模式：不顯示成績，下載答案檔（JSON）交給 HR，由「HR 批次閱卷」統一改。
@@ -83,11 +83,12 @@ const u=k=>L(U[k]);
 const CATN={personality:["🧠 人格特質","🧠 Personality","🧠 បុគ្គលិកលក្ខណៈ"],
  geo:["🌏 地理","🌏 Geography","🌏 ភូមិវិទ្យា"],bio:["🧬 人體與生物","🧬 Human body & biology","🧬 រាងកាយ និងជីវវិទ្យា"],nature:["🐾 動物與植物","🐾 Animals & plants","🐾 សត្វ និងរុក្ខជាតិ"],
  history:["📜 歷史","📜 History","📜 ប្រវត្តិសាស្ត្រ"],astro:["🔭 天文與自然科學","🔭 Astronomy & science","🔭 តារាសាស្ត្រ"],culture:["🎎 各國文化風情","🎎 World cultures","🎎 វប្បធម៌ពិភពលោក"],
- brand:["🏷️ 品牌","🏷️ Brands","🏷️ ម៉ាកយីហោ"],riddle:["🤔 腦筋急轉彎","🤔 Riddles","🤔 ពាក្យបណ្តៅ"],logic:["🧮 邏輯與數理","🧮 Logic & numbers","🧮 តក្កវិជ្ជា និងលេខ"],visual:["🖼️ 圖形推理","🖼️ Visual reasoning","🖼️ ការវែកញែករូបភាព"],
+ art:["🎨 藝術","🎨 Art","🎨 សិល្បៈ"],law:["⚖️ 法律常識","⚖️ Law basics","⚖️ ចំណេះដឹងច្បាប់"],religion:["🕊️ 宗教與哲學","🕊️ Religions & philosophies","🕊️ សាសនា និងទស្សនវិជ្ជា"],strategy:["📗 孫子兵法","📗 Sun Tzu's Art of War","📗 សិល្បៈសង្គ្រាមរបស់ស៊ុនជឺ"],folk:["🏮 民俗信仰（文化與歷史）","🏮 Folk beliefs (culture & history)","🏮 ជំនឿប្រជាប្រិយ (វប្បធម៌ និងប្រវត្តិ)"],
+ brand:["🏷️ 品牌","🏷️ Brands","🏷️ ម៉ាកយីហោ"],riddle:["🤔 腦筋急轉彎","🤔 Riddles","🤔 ពាក្យបណ្តៅ"],logic:["🧮 邏輯與數理","🧮 Logic & numbers","🧮 តក្កវិជ្ជា និងលេខ"],visual:["🖼️ 圖形推理","🖼️ Visual reasoning","🖼️ ការវែកញែករូបភាព"],iq:["💡 IQ 推理測驗","💡 IQ reasoning","💡 តេស្ត IQ"],
  home:["🛋️ 居家與家具","🛋️ Home & furniture","🛋️ ផ្ទះ និងគ្រឿងសង្ហារិម"],food:["🍜 食品與飲食","🍜 Food","🍜 អាហារ"],lang:["🔤 語言（英文 TOEFL／GRE、日文…）","🔤 Languages (English TOEFL/GRE, Japanese…)","🔤 ភាសា (អង់គ្លេស ជប៉ុន…)"],
  audit:["🏭 驗廠","🏭 Factory audits","🏭 សវនកម្មរោងចក្រ"],compliance:["🛡️ 合規 CTPAT","🛡️ Compliance / CTPAT","🛡️ អនុលោមភាព"],
  hr:["👥 人資知識","👥 HR knowledge","👥 ចំណេះដឹង HR"],safety:["⛑️ 安全衛生","⛑️ Safety & health","⛑️ សុវត្ថិភាព"],lean:["🏭 精實生產","🏭 Lean production","🏭 ផលិតកម្មស្លីម"],
- mgmt:["🧭 管理領導","🧭 Management","🧭 ការគ្រប់គ្រង"],finance:["💰 財務薪資","💰 Finance & payroll","💰 ហិរញ្ញវត្ថុ"],fun:["🎲 趣味","🎲 Fun","🎲 កម្សាន្ត"]};
+ mgmt:["🧭 管理領導","🧭 Management","🧭 ការគ្រប់គ្រង"],finance:["💰 財務薪資","💰 Finance & payroll","💰 ហិរញ្ញវត្ថុ"],cert:["🎓 台灣技能檢定","🎓 Taiwan skill certification","🎓 វិញ្ញាបនបត្រជំនាញតៃវ៉ាន់"],fun:["🎲 趣味","🎲 Fun","🎲 កម្សាន្ត"]};
 /* 2026-11-28：舊的中文短測驗，新版三語正式測驗滿 20 題就收起來（資料和紀錄都保留，歷史仍查得到） */
 const SUPER={hrbasic:'hr',safety:'safety',lean5s:'lean'};
 const READY=t=>t.q.length>=5&&!(t.old&&SUPER[t.id]&&BANK.filter(x=>x.cat===SUPER[t.id]&&!x.old).reduce((a,x)=>a+x.q.length,0)>=20);
