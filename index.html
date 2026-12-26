@@ -2424,8 +2424,8 @@ let EXIT_P=null,EXIT_LOADING=true;/* 2026-11-24：第一次讀 82 個雲端分�
 function exitRec(no){const id=String(no).trim();let best=null;const pick=r=>{if(!r||r._kind!=='exit'||String(r.empId||'').trim()!==id)return;if(!best||String(r.updatedAt||'')>String(best.updatedAt||''))best=r};
  ((HPD().exit||{}).rows||[]).forEach(pick);try{(JSON.parse(localStorage.getItem('ac_hra_safety_v1')||'{}').recs||[]).forEach(pick)}catch(e){}return best&&!best.deleted&&!best._deleted?best:null}
 function hraExitEnsure(force){if(EXIT_P&&!force)return EXIT_P;EXIT_P=(async()=>{try{const H=HPD();const m=await fetch(SAL_URL+'?action=smartManifest&tool=safety').then(r=>r.json());const d=m.data||m;const ks=Object.keys(d.hashes||{});const sig=ks.sort().map(k=>d.hashes[k]).join(',');if(H.exit&&H.exit.sig===sig){EXIT_LOADING=false;return 0}
-  const rows=[];let i=0;async function w(){while(i<ks.length){const k=ks[i++];try{const j=await fetch(SAL_URL+'?action=smartBucket&tool=safety&bucket='+encodeURIComponent(k)).then(r=>r.json());for(const r of (((j.data||j).records)||[])){if(String(r._kind||'')!=='exit')continue;rows.push({_kind:'exit',_k:r._k,empId:String(r.empId||'').trim(),name:r.name||'',date:r.date||'',lastDay:r.lastDay||'',reasons:Array.isArray(r.reasons)?r.reasons:String(r.reasons||'').split(/[;,]\s*/).filter(Boolean),other:r.other||'',suggestion:r.suggestion||'',mgmt:r.mgmt||'',rehire:r.rehire||'',interviewer:r.interviewer||'',updatedAt:r.updatedAt||'',deleted:!!(r.deleted||r._deleted)})}}catch(e){}}}
-  await Promise.all([w(),w(),w(),w(),w(),w(),w(),w()]);H.exit={sig,rows,at:nowStamp()};EXIT_LOADING=false;HP_DIRTY=true;persist();if(PROF_NO&&!$('#drawer').hidden)openEmp(PROF_NO,true);return 1}catch(e){console.warn('exit',e);return 0}})();return EXIT_P}
+  const rows=[];let i=0,bad=0;async function w(){while(i<ks.length){const k=ks[i++];try{const j=await fetch(SAL_URL+'?action=smartBucket&tool=safety&bucket='+encodeURIComponent(k)).then(r=>r.json());for(const r of (((j.data||j).records)||[])){if(String(r._kind||'')!=='exit')continue;rows.push({_kind:'exit',_k:r._k,empId:String(r.empId||'').trim(),name:r.name||'',date:r.date||'',lastDay:r.lastDay||'',reasons:Array.isArray(r.reasons)?r.reasons:String(r.reasons||'').split(/[;,]\s*/).filter(Boolean),other:r.other||'',suggestion:r.suggestion||'',mgmt:r.mgmt||'',rehire:r.rehire||'',interviewer:r.interviewer||'',updatedAt:r.updatedAt||'',deleted:!!(r.deleted||r._deleted)})}}catch(e){bad++}}}
+  await Promise.all([w(),w(),w(),w(),w(),w(),w(),w()]);H.exit={sig:bad?'':sig,rows,at:nowStamp()};EXIT_LOADING=false;HP_DIRTY=true;persist();if(PROF_NO&&!$('#drawer').hidden)openEmp(PROF_NO,true);return 1}catch(e){console.warn('exit',e);return 0}})();return EXIT_P}
 function exitBlock(no,ld,H3,K,dv){let h='';const xr=exitRec(no);hraExitEnsure();if(xr||ld){const XU='https://saintdou-weng.github.io/ac-hra-portal/ac_hra_onboarding_v3.html#exit='+encodeURIComponent(no);
    h+=H3('🚪','離職面談／離職原因','Exit interview / reasons','សម្ភាសន៍លាលែង / មូលហេតុ',xr?esc(xr.date||''):'');
    if(xr){const chips=(xr.reasons||[]).map(c=>`<span style="display:inline-block;background:#f3e8ff;color:#6b21a8;border-radius:999px;padding:2px 9px;margin:2px;font-size:12px">${esc(exitReason(c))}</span>`).join('')||'—';
@@ -2435,9 +2435,9 @@ function exitBlock(no,ld,H3,K,dv){let h='';const xr=exitRec(no);hraExitEnsure();
 function exitReason(c){const R=window.VRTExit&&VRTExit.RG;if(R)for(const g of R)for(const x of g[2])if(x[0]===c)return c+' '+tt(x[1],x[2],x[3]);return c}
 function nurRows(no){const N=(HPD().nur||{}).rows||{};return (N[String(no)]||[]).slice().sort((a,b)=>String(b.payMonth).localeCompare(String(a.payMonth)))}
 function hraNurEnsure(force){if(NUR_P&&!force)return NUR_P;NUR_P=(async()=>{try{const H=HPD();const m=await fetch(SAL_URL+'?action=smartManifest&tool=maternity').then(r=>r.json());const d=m.data||m;const ks=Object.keys(d.hashes||{});const sig=ks.sort().map(k=>d.hashes[k]).join(',');if(H.nur&&H.nur.sig===sig)return 0;
-  const rows={};let i=0;async function w(){while(i<ks.length){const k=ks[i++];try{const j=await fetch(SAL_URL+'?action=smartBucket&tool=maternity&bucket='+encodeURIComponent(k)).then(r=>r.json());for(const r of (((j.data||j).records)||[])){if(String(r.type||'')!=='nursing'||r._deleted)continue;const id=String(r.cardId||r.empId||r.id||'').trim();if(!id)continue;(rows[id]=rows[id]||[]).push({payMonth:String(r.payMonth||'').slice(0,7),amount:+r.amount||0,monthNo:r.monthNo||'',babyDob:r.babyDob||'',startMonth:r.startMonth||''})}}catch(e){}}}
+  const rows={};let i=0,bad=0;async function w(){while(i<ks.length){const k=ks[i++];try{const j=await fetch(SAL_URL+'?action=smartBucket&tool=maternity&bucket='+encodeURIComponent(k)).then(r=>r.json());for(const r of (((j.data||j).records)||[])){if(String(r.type||'')!=='nursing'||r._deleted)continue;const id=String(r.cardId||r.empId||r.id||'').trim();if(!id)continue;(rows[id]=rows[id]||[]).push({payMonth:String(r.payMonth||'').slice(0,7),amount:+r.amount||0,monthNo:r.monthNo||'',babyDob:r.babyDob||'',startMonth:r.startMonth||''})}}catch(e){bad++}}}
   await Promise.all([w(),w(),w(),w()]);for(const id of Object.keys(rows)){const seen=new Set();rows[id]=rows[id].filter(x=>{const k2=x.payMonth+'|'+x.amount;if(seen.has(k2))return false;seen.add(k2);return true})}
-  H.nur={sig,rows,at:nowStamp()};HP_DIRTY=true;persist();if(PROF_NO&&!$('#drawer').hidden&&['pay','mat'].includes(PROF_TAB))openEmp(PROF_NO,true);return 1}catch(e){console.warn('nursing',e);return 0}})();return NUR_P}
+  H.nur={sig:bad?'':sig,rows,at:nowStamp()};HP_DIRTY=true;persist();if(PROF_NO&&!$('#drawer').hidden&&['pay','mat'].includes(PROF_TAB))openEmp(PROF_NO,true);return 1}catch(e){console.warn('nursing',e);return 0}})();return NUR_P}
 /* v0.2.23 NSSF 繳費工資上下限（依生效月份；NSSF 第 3135/26 號通知、部際部長令 234/26）＋ 防呆。
    月份＝計薪月份（11 月薪資＝11 月繳費，12/10 發放）。退休金 2027-10 起各 4% 是依制度推估，正式以官方公告為準 */
 const NSSF_BANDS=[{from:'2000-01',min:400000,max:1200000,pen:0.02,health:0.026,risk:0.008,src:['舊制','old rule','ច្បាប់ចាស់']},{from:'2026-11',min:600000,max:1500000,pen:0.02,health:0.026,risk:0.008,src:['NSSF 第 3135/26 號通知','NSSF notice 3135/26','សេចក្តីជូនដំណឹង ប.ស.ស 3135/26']},{from:'2027-10',min:600000,max:1500000,pen:0.04,health:0.026,risk:0.008,src:['退休金第二階段（推估）','pension phase 2 (projected)','សោធនដំណាក់កាលទី 2 (ប៉ាន់)'],proj:true}];
@@ -3263,8 +3263,8 @@ const HP={man:{},busy:new Set()};
 function HPD(){return DB.hp||(DB.hp={pay:{},adv:{},meal:{},at:{}})}
 async function hpManifest(tool){if(HP.man[tool]&&Date.now()-HP.man[tool].t<10*60e3)return HP.man[tool].d;const j=await fetch(HP_URL+'?action=smartManifest&tool='+tool).then(r=>r.json());const d=j.data||j;HP.man[tool]={t:Date.now(),d};return d}
 async function hpBuckets(tool,prefixRe){const man=await hpManifest(tool);const ks=Object.keys(man.hashes||{}).filter(k=>prefixRe.test(k));const out=[];let i=0;
- async function w(){while(i<ks.length){const k=ks[i++];try{const j=await fetch(HP_URL+'?action=smartBucket&tool='+tool+'&bucket='+encodeURIComponent(k)).then(r=>r.json());out.push(...(((j.data||j).records)||[]))}catch(e){}}}
- await Promise.all([w(),w(),w(),w(),w(),w()]);return out}
+ let bad=0;async function w(){while(i<ks.length){const k=ks[i++];try{const j=await fetch(HP_URL+'?action=smartBucket&tool='+tool+'&bucket='+encodeURIComponent(k)).then(r=>r.json());if(j&&j.ok===false){bad++;continue}out.push(...(((j.data||j).records)||[]))}catch(e){bad++}}}
+ await Promise.all([w(),w(),w(),w(),w(),w()]);/* 2026-12-26 有桶子沒抓到就整批當失敗，不記版本，下次再抓（以前會少人卻不再補） */if(bad)throw new Error('HRA-PAY '+tool+' '+bad+' bucket(s) failed');return out}
 function xlCols(row){const c=(row&&row._excel&&row._excel.cells)||{};const by={};for(const [k,v] of Object.entries(c)){const m=k.match(/^([A-Z]+)(\d+)$/);if(!m)continue;const o=by[m[1]]||(by[m[1]]={});o[+m[2]]=v.v}
  const get=(col,which)=>{const o=by[col];if(!o)return null;const rs=Object.keys(o).map(Number).sort((a,b)=>a-b);return +o[which==='in'?rs[0]:rs[rs.length-1]]||0};return get}
 async function hpLoadMonth(ym,force){const H=HPD();if(!force&&H.pay[ym]&&H.at['pay|'+ym])return true;const key='pay|'+ym;if(HP.busy.has(key))return false;HP.busy.add(key);
@@ -3321,7 +3321,7 @@ async function hpEnsureAll(force,all){if(all)HP_OLD=true;if(HP_ALL&&!force)retur
 function hpRateHist(no){no=String(no);return cached('hph|'+no,()=>{const H=HPD();const e=emp(no)||{};const jm=(e.join_date||'').slice(0,7);const out=[];
  for(const m of [...new Set([...Object.keys(H.pay||{}),...Object.keys(H.adv||{})])].sort()){const r=(H.pay[m]||{})[no],a=(H.adv[m]||{})[no];const x=r&&(r.E||r.H||r.G)?r:a&&(a.E||a.H||a.G)&&jm!==m?a:null;if(!x)continue;
   /* 預支只有半個月：底薪、技術、職務、語言 ×2 還原成月費率（年資加給是全額）；到職當月的預支不當費率 */
-  const MW={2018:170,2019:182,2020:190,2021:192,2022:194,2023:200,2024:204,2025:206,2026:208,2027:210}[m.slice(0,4)]||200;const f=x===r?(jm===m&&x.J>0&&x.J<26&&(+x.E||0)>0&&(+x.E)<MW-1?26/x.J:1):advF(m);const z=v=>Math.round((+v||0)*f*100)/100;out.push({ym:m,kind:x===r?'pay':'adv',E:z(x.E),F:+x.F||0,G:z(x.G),H:z(x.H),I:z(x.I),J:x.J,scaled:x===r&&f!==1})}
+  const MW={2018:170,2019:182,2020:190,2021:192,2022:194,2023:200,2024:204,2025:206,2026:208,2027:210}[m.slice(0,4)]||(m.slice(0,4)>'2027'?210:200);/* 2026-12-26 2028 以後先沿用最近一年，不退回 200 */const f=x===r?(jm===m&&x.J>0&&x.J<26&&(+x.E||0)>0&&(+x.E)<MW-1?26/x.J:1):advF(m);const z=v=>Math.round((+v||0)*f*100)/100;out.push({ym:m,kind:x===r?'pay':'adv',E:z(x.E),F:+x.F||0,G:z(x.G),H:z(x.H),I:z(x.I),J:x.J,scaled:x===r&&f!==1})}
  return out})}
 /* 預支資料：2026 年 HRA-PAY 預支列是半個月金額（×2 還原），2022 以前是整月費率（不乘）；依同月實發比對自動判斷，沒有同月實發就看最近有比對的月份 */
 function advF(m){return cached('advF|'+m,()=>{const H=HPD();const r=k=>{const a=H.adv[k]||{},p=H.pay[k]||{};const v=Object.keys(a).filter(i=>p[i]&&+p[i].E>0&&+a[i].E>0).map(i=>+a[i].E/+p[i].E).sort((x,y)=>x-y);return v.length>=10?v[Math.floor(v.length/2)]:null};
@@ -3752,8 +3752,8 @@ function setLang(i){LANG=i;LS.set('lang',i);try{GC.clear()}catch(e){}try{(IMPQ||
 const XR_SRC=[
  ['welfare','sal',{members:'trans',unionDues:'union'}],
  ['onboarding','sal',{join:'join',resign:'resign',settle:'settle'}],
- ['contract','sal',{'*':'prob'}],
- ['manpower','sal',{'*':'recruit'}],
+ ['contract','sal',{legacy_probation:'prob',dash_probation:'prob'}],/* 2026-12-26 只有試用評核算 prob；員工名冊/合約不再灌進試用評核 */
+ ['manpower','sal',{candidate:'recruit'}],/* 2026-12-26 人力計劃/每日人數不是招募 */
  ['certificate_visa','sal',{person:'visa',certificate:'cert'}],
  ['attendance_leave','sal',{leave:'lform'}],
  ['maternity','sal',{'*':'mat'}],
@@ -3770,7 +3770,7 @@ const xrL=c=>tt(XR_CAT[c][1],XR_CAT[c][2],XR_CAT[c][3]);
 const xrId=r=>String(r.empId||r.employeeId||r.factoryId||r.fid||r.cardId||r.idNo||'').trim();
 const xrDate=(c,r,bk)=>{const v=c==='trans'||c==='union'||c==='sen'||c==='nssf'?(r.period||bk):c==='join'?r.joinDate:c==='resign'?r.resignDate:c==='settle'?r.settleDate:c==='prob'?(r.evalDate||r.probEnd||r.period):c==='recruit'?r.registerDate:c==='visa'?(r.visaExpiry||r.workPermitExpiry||r.joinDate):c==='cert'?(r.expiryDate||r.startDate):c==='lform'?r.startDate:c==='mat'?(r.date||r.visitDate||r.leaveStart||r.payMonth||r.applyDate||r.period):c==='transfer'?r.effDate:c==='stop'?r.start:c==='otb'?(r.year&&r.month?r.year+'-'+pad(r.month):bk):c==='cal'?r.date:c==='drill'?r.date:'';return String(v||bk||'').slice(0,10)};
 let XR_P=null,XR_BUSY=false;
-function XRD(){const H=HPD();if(!H.xr||H.xr._v!==2)H.xr={_v:2};return H.xr}
+function XRD(){const H=HPD();if(!H.xr||H.xr._v!==3)H.xr={_v:3};return H.xr}
 /* v0.3.6 抓 HRA Portal／HRA-PAY 資料：xrLoad(清單)；整批 xrEnsure；某頁只要幾個資料集時 xrNeed(['welfare']) 先抓那幾個（手機第一次開工會頁不用等全部 13 個） */
 async function xrLoad(SRC){let changed=0;const X=XRD();const tasks=[];
  /* 先一次抓 12 個資料集的目錄（並行），再用 10 條線一起抓有變的桶子 */
@@ -3788,7 +3788,7 @@ async function xrLoad(SRC){let changed=0;const X=XRD();const tasks=[];
    t.T0.b[t.k]=out;t.T0.h[t.k]=t.h;changed++;done++;if(done%60===0){HP_DIRTY=true;persist();GC.clear()}}catch(e){}}};
  await Promise.all(Array.from({length:10},w));SRC.forEach(([tool])=>{if(X[tool])X[tool].at=nowStamp()});
  if(changed){HP_DIRTY=true;persist();GC.clear();if(PROF_NO&&!$('#drawer').hidden&&PROF_TAB==='hr')openEmp(PROF_NO,true);else if(XR_PAGE[CUR]||XR_OWN[CUR])rerender()}return changed}
-const XR_OWN={union:['welfare'],trans:['welfare'],'sen-hist':['hrpay_seniority'],severance:['hrpay_seniority'],hrcal:['calendar','hrpay_seniority']};
+const XR_OWN={union:['welfare'],trans:['welfare'],'sen-hist':['hrpay_seniority'],severance:['hrpay_seniority'],hrcal:['calendar','hrpay_seniority'],expat:['certificate_visa']};
 function xrEnsure(force){if(XR_P&&!force)return XR_P;XR_P=(async()=>{XR_BUSY=true;try{return await xrLoad(XR_SRC)}finally{XR_BUSY=false;if(XR_OWN[CUR])rerender()}})();return XR_P}
 const XR_NEED={};function xrNeed(tools){const key=tools.join(',');const X=XRD();const have=tools.every(t=>X[t]&&X[t].at);if(XR_NEED[key])return XR_NEED[key];
  XR_NEED[key]=(async()=>{try{await xrLoad(XR_SRC.filter(x=>tools.includes(x[0])))}finally{delete XR_NEED[key];XR_NEED['done|'+key]=1;if(XR_OWN[CUR])rerender()}})();if(have)XR_NEED['done|'+key]=1;return XR_NEED[key]}
@@ -4873,7 +4873,7 @@ const expLeft=r=>!!(r.leaveDate&&r.leaveDate<ymd(TODAY));
 function expPhotoFill(){document.querySelectorAll('[data-exph]:not([data-done])').forEach(async el=>{el.dataset.done=1;try{const d=await photoGet(el.dataset.exph);if(d&&el.isConnected){el.style.background='center/cover url("'+(typeof d==='string'?d:(d.data||d.dataUrl||''))+'")';el.textContent=''}}catch(e){}})}
 function expPhoto(r,sz){if(!r.photo&&r.empNo){setTimeout(expPhotoFill,30);return `<div data-exph="${esc(r.empNo)}" style="width:${sz}px;height:${sz}px;border-radius:50%;background:var(--line);display:flex;align-items:center;justify-content:center;font-size:${sz/2.4}px;flex:0 0 ${sz}px">👤</div>`}return r.photo?`<img src="${esc(r.photo)}" alt="" style="width:${sz}px;height:${sz}px;object-fit:cover;border-radius:50%;cursor:zoom-in" onclick="event.stopPropagation();expZoom('${esc(r.id)}')">`:`<div style="width:${sz}px;height:${sz}px;border-radius:50%;background:var(--line);display:flex;align-items:center;justify-content:center;font-size:${sz/2.4}px">👤</div>`}
 function expZoom(id){const r=EXPD()[id];if(!r||!r.photo)return;const m=document.createElement('div');m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:9999;display:flex;align-items:center;justify-content:center;cursor:zoom-out';m.innerHTML=`<img src="${esc(r.photo)}" style="max-width:92vw;max-height:88vh;border-radius:12px">`;m.onclick=()=>m.remove();document.body.appendChild(m)}
-function renderExpat(){if(!EXPS._auto){EXPS._auto=1;try{expFromAdmin(false)}catch(e){}try{expFromVisa(false)}catch(e){}try{xrEnsure()}catch(e){}}
+function renderExpat(){if(!EXPS._auto){EXPS._auto=1;try{expFromAdmin(false)}catch(e){}try{expFromVisa(false)}catch(e){}try{Promise.resolve(xrEnsure()).then(()=>expFromVisa(false)).catch(()=>{})}catch(e){}}/* 2026-12-26 簽證雲端抓完再帶一次名單 */
  const all=expLive().map(expEff),act=all.filter(r=>!expLeft(r)),q=expNN(EXPS.q);
  const list=(EXPS.left?all:act).filter(r=>!q||expNN([r.name,r.nameZh,r.nick,r.position,r.passport,expRoom(r).room].join(' ')).indexOf(q)>=0).sort((a,b)=>expLeft(a)-expLeft(b)||String(a.name).localeCompare(String(b.name)));
  const due=act.filter(r=>{const lim=ymd(addD(TODAY,60));const c=expCur(r);return [r.passportExp,r.visaExp,r.wpExp,c&&c.end].some(d=>d&&d<=lim)}).length;
