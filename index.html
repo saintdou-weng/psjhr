@@ -3992,7 +3992,7 @@ function rcEstMsg(ym){const f2=v=>'$'+fmt(v,2);const y=+ym.slice(0,4),m=+ym.slic
  const ids=new Set(all.map(o=>o.emp_no));const noRate=Object.keys(inp).filter(no=>!ids.has(no)&&!excl(no));
  const md2=s=>+s.slice(5,7)+'/'+ +s.slice(8,10);
  if(cv.raw)L.push(`📅 BEST 工時到 ${md2(cv.attLast)}，${md2(cv.attLast)} 之後用原始打卡補到 ${md2(cv.last)}`);
- if(cv.miss.length){const mm=cv.miss.slice(0,8).map(x=>md2(x.d)+(x.sh?'(停工)':'')).join('、')+(cv.miss.length>8?` 等 ${cv.miss.length} 天`:'');L.push(`${cv.raw?'　':'📅 出勤到 '+md2(cv.last)+'｜'}⚠️ 缺 ${mm}的打卡資料${cv.full?'':'；還沒到的天先照正常出勤算'}`)}
+ if(cv.miss.length){const mm=cv.miss.slice(0,8).map(x=>md2(x.d)+(x.sh?'(停工)':'')).join('、')+(cv.miss.length>8?` 等 ${cv.miss.length} 天`:' ');L.push(`${cv.raw?'　':'📅 出勤到 '+md2(cv.last)+'｜'}⚠️ 缺 ${mm}的打卡資料${cv.full?'':'；還沒到的天先照正常出勤算'}`)}
  else L.push(cv.full?`${cv.raw?'　':'📅 '}出勤 ${md2(ym+'-01')}–${md2(cv.end)} 齊全 🟢`:`${cv.raw?'　':'📅 '}出勤到 ${md2(cv.last)} 🟢｜還沒到的天先照正常出勤算，加班只算到 ${md2(cv.last)}`);
  if(!est.length){L.push(`⚠️ 算不出來：有出勤 ${Object.keys(inp).length} 人，但 PSJHR 找不到任何人的底薪（HRA-PAY 薪資架構／過去月薪表沒載入）`);return L.join('\n')}
  const T=k=>est.reduce((a,o)=>a+(+o[k]||0),0);const t={K:T('K'),Y:T('Y'),X:T('X'),N:T('N'),AE:T('AE'),AH:Math.abs(T('AH')),AJ:Math.abs(T('AJ')),Sest:T('Sest'),AK:T('AK'),TK:T('TK')};
