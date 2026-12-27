@@ -3545,7 +3545,7 @@ function resignMap(){return cached('rsgm',()=>{const m={};try{for(const r of xrA
 /* 月中離職的結算：只扣離職日（最後打卡）以前的事假；之後的假單是離職手續，不再扣（那幾天本來就不在職） */
 function unpaidUpTo(no,a,e){const P=C().pay;let h=0;for(const l of DB.leave){if(l.emp_no!==no||!P.unpaid.includes(l.leave_type))continue;const s0=(l.start_date||'').slice(0,10);if(!s0||s0>e)continue;const e0=((l.end||'').slice(0,10))||s0;if(e0<a)continue;const ds=[];for(let d=parseD(s0),E=parseD(e0);d<=E&&ds.length<62;d=addD(d,1))if(d.getDay()!==0)ds.push(ymd(d));const hv=(+l.total_hours||(+l.days||0)*8)/Math.max(1,ds.length);for(const d of ds)if(d>=a&&d<=e)h+=Math.min(8,hv)}return h}
 function lastWd(b){let d=parseD(b);while(d.getDay()===0)d=addD(d,-1);return ymd(d)}
-function payInputs(R){const {a,b}=rangeStr(R);const P=C().pay;const NP=noPunchSet();const H=payHolSet();const SH=shutSet();const LV=leaveDays();const UH=unpaidHrs();const rows=attRowsIn(R);const by={};
+function payInputs(R){const {a,b}=rangeStr(R);const P=C().pay;const NP=noPunchSet();const H=payHolSet();const SH=shutSet();const LV=leaveDays();const UH=unpaidHrs();const rows=attRowsIn(R).concat(rcRawRows(R));const by={};
  for(const r of rows){if(r.date<a||r.date>b)continue;const e=emp(r.emp_no)||{};const jd=(e.join_date||'').slice(0,10),ld=(e.leave_date||e.quit_date||'').slice(0,10);
   const o=by[r.emp_no]||(by[r.emp_no]={emp_no:r.emp_no,name:r.name,dept:OD(r.emp_no,r.dept||r.dept_code),J:0,J1:0,U:0,V:0,AB:0,AD:0,AA:0,SDn:0,SDw:0,days:0,absent:0,first:r.date,last:r.date,np:!!NP[r.emp_no],staleLeave:''});
   let ld2=ld;if(e.status==='在職'&&ld2&&ld2<a){o.staleLeave=ld2;ld2=''}
@@ -3972,11 +3972,18 @@ function rcMeal(ym,b){return cached('rcm|'+ym+'|'+b,()=>{const R=b===1?{from:par
  return {ym,b,est:est.length,hp:X?Object.keys(X).length:0,both,ok,te,th,rows:rows.sort((x,y)=>Math.abs(y.df)-Math.abs(x.df))}})}
 /* 2026-12-27 Paul：「寫 0 跟沒寫沒通知不都一樣」— HRA-PAY 表還沒進來時，先用 PSJHR 出勤＋HRA-PAY 薪資架構試算預支和月薪；
    算不出來就明說缺哪份資料、哪幾天，絕不發 $0。H.pay[ym] 是 {}（雲端還沒有這個月）也算「沒進來」。 */
+/* 2026-12-27 BEST 工時只上傳到月初時，用工廠電腦每天上傳的原始打卡（rawpunch，同一個 HRA 雲端）補上之後的日子，只在試算對帳載入（rcEnsure） */
+var RC_RAW=window.RC_RAW||(window.RC_RAW={});
+function rcRawRows(R){const ym=monthKey(R.from);const x=RC_RAW[ym];if(!x)return [];const {a,b}=rangeStr(R);return x.rows.filter(r=>r.date>=a&&r.date<=b)}
+async function rcRawLoad(ym){try{const j=await fetch(SAL_URL+'?action=pull&tool=rawpunch&meta=1',{redirect:'follow'}).then(r=>r.json());const d=((((j||{}).data||{}).data||{}).records||[])[0];if(!d||d.yymm!==ym.replace('-',''))return 0;
+ const y=+ym.slice(0,4),m=+ym.slice(5,7);const have=new Set(attRowsIn({from:parseD(ym+'-01'),to:new Date(y,m,0)}).map(r=>r.date));const em={};(d.emp||[]).forEach(e=>{em[e.id]=e});const last=+d.lastDay||0;const rows=[];
+ for(const a of (d.att||[])){if(!(+a.d>=1&&+a.d<=last))continue;const date=ym+'-'+String(+a.d).padStart(2,'0');if(have.has(date))continue;const e=em[a.id]||{};rows.push({emp_no:String(a.id),name:e.nm||'',dept:e.dp||'',date,time_in:a.i||'',time_out:a.o||'',hrs_actual:+a.rh||0,_raw:1})}
+ RC_RAW[ym]={rows,last:rows.length?ym+'-'+String(last).padStart(2,'0'):'',pulled:d.pulled||''};return rows.length}catch(e){console.warn('rawpunch',e);return 0}}
 function hpHas(ym,k){const o=(HPD()[k||'pay']||{})[ym];return !!(o&&Object.keys(o).length)}
 function rcAttCover(ym){const y=+ym.slice(0,4),m=+ym.slice(5,7);const R={from:parseD(ym+'-01'),to:new Date(y,m,0)};const need=attNeed(R);const yd=addD(TODAY,-1);const end=R.to<yd?R.to:yd;
- const got=new Set();let last='';if(!need.length)attRowsIn(R).forEach(r=>{got.add(r.date);if(r.date>last)last=r.date});
+ const got=new Set();let last='';if(!need.length)attRowsIn(R).forEach(r=>{got.add(r.date);if(r.date>last)last=r.date});const attLast=last;rcRawRows(R).forEach(r=>{got.add(r.date);if(r.date>last)last=r.date});
  const H=payHolSet();const SH=shutSet();const miss=[];for(let d=parseD(ym+'-01');d<=end;d=addD(d,1)){const s=ymd(d);if(d.getDay()===0||H.has(s)||got.has(s))continue;miss.push({d:s,sh:SH.has(s)})}
- return {need,last,miss,full:R.to<=yd,end:ymd(end)}}
+ return {need,last,attLast,raw:last>attLast,miss,full:R.to<=yd,end:ymd(end)}}
 function rcEstMsg(ym){const f2=v=>'$'+fmt(v,2);const y=+ym.slice(0,4),m=+ym.slice(5,7);const L=[`🧮 VRT HR 試算對帳 · ${ym} 月薪`,'（HRA-PAY 月薪表還沒進來，先用 PSJHR 出勤試算，非正式金額）'];const bad=[];
  const cv=rcAttCover(ym);
  if(cv.need.length){L.push(`⚠️ 算不出來：PSJHR ${ym} 出勤還沒載完（還差 ${cv.need.length} 批），請打開 PSJHR 讓它同步後再算`);return L.join('\n')}
@@ -3984,8 +3991,9 @@ function rcEstMsg(ym){const f2=v=>'$'+fmt(v,2);const y=+ym.slice(0,4),m=+ym.slic
  const R={from:parseD(ym+'-01'),to:new Date(y,m,0)};const inp=payInputs(R);const all=payCalc(R);const est=all.filter(o=>!o.settleOnly);const settle=all.filter(o=>o.settleOnly);
  const ids=new Set(all.map(o=>o.emp_no));const noRate=Object.keys(inp).filter(no=>!ids.has(no)&&!excl(no));
  const md2=s=>+s.slice(5,7)+'/'+ +s.slice(8,10);
- if(cv.miss.length){const mm=cv.miss.slice(0,8).map(x=>md2(x.d)+(x.sh?'(停工)':'')).join('、')+(cv.miss.length>8?` 等 ${cv.miss.length} 天`:'');L.push(`📅 出勤到 ${md2(cv.last)}｜⚠️ 缺 ${mm} 的打卡資料${cv.full?'':'；還沒到的天先照正常出勤算'}`)}
- else L.push(cv.full?`📅 出勤 ${md2(ym+'-01')}–${md2(cv.end)} 齊全 🟢`:`📅 出勤到 ${md2(cv.last)} 🟢｜還沒到的天先照正常出勤算，加班只算到 ${md2(cv.last)}`);
+ if(cv.raw)L.push(`📅 BEST 工時到 ${md2(cv.attLast)}，${md2(cv.attLast)} 之後用原始打卡補到 ${md2(cv.last)}`);
+ if(cv.miss.length){const mm=cv.miss.slice(0,8).map(x=>md2(x.d)+(x.sh?'(停工)':'')).join('、')+(cv.miss.length>8?` 等 ${cv.miss.length} 天`:'');L.push(`${cv.raw?'　':'📅 出勤到 '+md2(cv.last)+'｜'}⚠️ 缺 ${mm}的打卡資料${cv.full?'':'；還沒到的天先照正常出勤算'}`)}
+ else L.push(cv.full?`${cv.raw?'　':'📅 '}出勤 ${md2(ym+'-01')}–${md2(cv.end)} 齊全 🟢`:`${cv.raw?'　':'📅 '}出勤到 ${md2(cv.last)} 🟢｜還沒到的天先照正常出勤算，加班只算到 ${md2(cv.last)}`);
  if(!est.length){L.push(`⚠️ 算不出來：有出勤 ${Object.keys(inp).length} 人，但 PSJHR 找不到任何人的底薪（HRA-PAY 薪資架構／過去月薪表沒載入）`);return L.join('\n')}
  const T=k=>est.reduce((a,o)=>a+(+o[k]||0),0);const t={K:T('K'),Y:T('Y'),X:T('X'),N:T('N'),AE:T('AE'),AH:Math.abs(T('AH')),AJ:Math.abs(T('AJ')),Sest:T('Sest'),AK:T('AK'),TK:T('TK')};
  L.push(`👥 試算 ${est.length} 人`+(noRate.length?`｜⚠️ ${noRate.length} 人沒有底薪設定，沒算進去（${noRate.slice(0,6).join('、')}${noRate.length>6?'…':''}）`:'')+(settle.length?`｜🚪 離職結算另算 ${settle.length} 人`:''));
@@ -4035,7 +4043,7 @@ async function rcAutoRun(force){const d=TODAY.getDate();const prev=monthKey(new 
  let last='';try{last=localStorage.getItem('rc_last_sent')||''}catch(e){}const sig=String(text.length)+'|'+text.replace(/\s+/g,'').slice(0,4000);
  if(!force&&last===sig)return 'same';const r=await cpost({action:'hr_tg',text:text+'\n\n（只私訊 Paul，不進群組）',to:'paul',buttons:[[['🧮 打開試算對帳',webBase()+'#recon']]]});try{localStorage.setItem('rc_last_sent',sig)}catch(e){}return r&&r.ok?'sent':'fail'}
 window.rcAutoRun=rcAutoRun;window.rcAdvMsg=rcAdvMsg;
-async function rcEnsure(ym){const R={from:parseD(ym+'-01'),to:new Date(+ym.slice(0,4),+ym.slice(5,7),0)};for(let i=0;i<3;i++){const n=attNeed(R);if(!n.length)break;for(const k of n)await attRowsOf(k)}if(!hpHas(ym))try{await hpLoadMonth(ym,true)}catch(e){}try{await hraNurEnsure()}catch(e){}GC.clear()}
+async function rcEnsure(ym){const R={from:parseD(ym+'-01'),to:new Date(+ym.slice(0,4),+ym.slice(5,7),0)};for(let i=0;i<3;i++){const n=attNeed(R);if(!n.length)break;for(const k of n)await attRowsOf(k)}if(!hpHas(ym))try{await hpLoadMonth(ym,true)}catch(e){}try{await rcRawLoad(ym)}catch(e){}try{await hraNurEnsure()}catch(e){}GC.clear()}
 window.rcEnsure=rcEnsure;
 async function rcSendPaul(ym){try{if(!cloudReady())throw new Error(tt('雲端未連線','Cloud not connected'));await rcEnsure(ym);const text=rcMsg(ym)+`\n\n${tt('（只私訊 Paul，不進群組）','(sent to Paul only)')}`;const r=await cpost({action:'hr_tg',text,to:'paul',buttons:[[['🧮 '+tt('打開試算對帳','Open reconciliation'),webBase()+'#recon']]]});if(r&&r.ok===false)throw new Error(r.msg||r.error||('HTTP '+(r.http||'')));toast(tt('已私訊給 Paul','Sent to Paul privately'));audit('telegram','-','SEND_PAUL',null,{ym})}catch(e){toast(tt('私訊失敗：','Send failed: ')+(e.message||e))}}
 window.rcSendPaul=rcSendPaul;window.rcMsg=rcMsg;window.rcPay=rcPay;window.rcCalendar=rcCalendar;
